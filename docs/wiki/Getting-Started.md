@@ -49,6 +49,19 @@ jobs:
     secrets: inherit
 ```
 
+A called workflow sets its own `runs-on`, so the shared build job takes a `runs-on` input instead.
+The value is JSON: a label string (`'"ubuntu-latest"'`, the default) or a runner-group mapping. Pass the
+mapping to run the build on self-hosted runners:
+
+```yaml
+jobs:
+  build:
+    uses: purview-dev/build/.github/workflows/purview-build.yml@main
+    with:
+      runs-on: '{"group":"self-hosted-linux","labels":["linux","x64"]}'
+    secrets: inherit
+```
+
 ```yaml
 # .github/workflows/release.yml — release on main
 name: Release

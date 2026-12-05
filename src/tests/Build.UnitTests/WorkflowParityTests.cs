@@ -365,6 +365,32 @@ public partial class WorkflowParityTests
 	}
 
 	[Test]
+	public async Task BuildWorkflow_SelectsItsRunnerFromTheCaller()
+	{
+		// Arrange
+		// A job that calls a reusable workflow cannot set `runs-on` itself, so without this input every
+		// consumer is pinned to a GitHub-hosted runner and a repository on a self-hosted runner group has
+		// no way to move the shared build job.
+		var content = ReadWorkflow(".github/workflows/purview-build.yml");
+
+		// Act
+		var applies = content.Contains("runs-on: ${{ fromJSON(inputs.runs-on) }}", StringComparison.Ordinal);
+		var declares =
+			content.Contains("      runs-on:", StringComparison.Ordinal)
+			&& content.Contains("        default: '\"ubuntu-latest\"'", StringComparison.Ordinal);
+
+		// Assert
+		await Assert
+			.That(applies)
+			.IsTrue()
+			.Because("a called workflow owns its own runs-on, so the job must build it from the caller input.");
+		await Assert
+			.That(declares)
+			.IsTrue()
+			.Because("the input must default to a GitHub-hosted runner, or every existing caller would fail to queue.");
+	}
+
+	[Test]
 	public async Task ParityChecks_ActuallyFindSomethingToCheck()
 	{
 		// Arrange

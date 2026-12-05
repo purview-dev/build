@@ -3,6 +3,15 @@ name: Purview Build
 on:
   workflow_call:
     inputs:
+      runs-on:
+        description: >-
+          Where the build job runs, as JSON. Defaults to the GitHub-hosted `ubuntu-latest`. A job that
+          calls a reusable workflow cannot set `runs-on` itself, so this input is the only way a caller
+          can choose its own runner; for a runner group pass the object form
+          '{"group":"self-hosted-linux","labels":["linux","x64"]}'.
+        required: false
+        default: '"ubuntu-latest"'
+        type: string
       build-version:
         description: >-
           Exact Purview.Build package version to run. When omitted, the latest stable version
@@ -99,7 +108,7 @@ permissions:
 jobs:
   build:
     name: Build
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

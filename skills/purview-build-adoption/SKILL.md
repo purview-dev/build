@@ -65,6 +65,16 @@ tool on `PATH` before the build. `aspire-cli-version` overrides the file. A repo
 `actions/purview-release` declares no `aspire-cli` input: a release caller that builds these AppHosts
 installs the pinned CLI itself before the action runs, as `aspire-resourcekit` does.
 
+### Self-hosted runners
+
+A called workflow sets its own `runs-on`, so the shared build job takes a `runs-on` input. The value
+is JSON: a label string (`'"ubuntu-latest"'`, the default) or a runner-group mapping.
+
+```yaml
+    with:
+      runs-on: '{"group":"self-hosted-linux","labels":["linux","x64"]}'
+```
+
 ## Release — the composite action
 
 Release runs as a **composite action**, not a reusable workflow. nuget.org validates the OIDC
