@@ -391,6 +391,41 @@ public partial class WorkflowParityTests
 	}
 
 	[Test]
+	public async Task CompositeActions_PinOneSetupDotnetBuild()
+	{
+		// Arrange
+		// Two `@v6` pins drifted apart: the release action kept one that predates setup-dotnet's fallback
+		// from an unwritable `/usr/share/dotnet` to a directory in the runner's home. On a self-hosted
+		// runner the build action installed the SDK and the release action failed with
+		// `mkdir: Permission denied`, for the same global.json pin.
+		var root = RepositoryRoot();
+		var manifests = Directory
+			.EnumerateFiles(Path.Combine(root, "actions"), "action.yml", SearchOption.AllDirectories)
+			.ToList();
+
+		// Act
+		var pins = manifests
+			.SelectMany(path =>
+				SetupDotnet().Matches(File.ReadAllText(path)).Select(match => match.Groups["ref"].Value)
+			)
+			.Distinct(StringComparer.Ordinal)
+			.ToList();
+
+		// Assert
+		await Assert.That(pins).IsNotEmpty().Because("the guard below would otherwise be vacuous.");
+		await Assert
+			.That(pins.Count)
+			.IsEqualTo(1)
+			.Because(
+				$"setup-dotnet is pinned to {string.Join(", ", pins)}. One build across every action is what "
+					+ "keeps a runner-portability fix from reaching one entry point and not the other."
+			);
+	}
+
+	[GeneratedRegex(@"uses:\s*actions/setup-dotnet@(?<ref>[0-9a-f]{40})")]
+	private static partial Regex SetupDotnet();
+
+	[Test]
 	public async Task ParityChecks_ActuallyFindSomethingToCheck()
 	{
 		// Arrange
