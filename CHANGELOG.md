@@ -11,6 +11,14 @@ release summarise what the commits recorded rather than what was written at the 
 
 ## [Unreleased]
 
+### Added
+
+- **`purview-build.yml` accepts a `runs-on` input.** A called workflow sets its own `runs-on`, so a
+  consuming repository had no way to move the shared build job onto its self-hosted runners. The
+  value is JSON - a label string (`'"ubuntu-latest"'`, the default) or a runner-group mapping
+  (`'{"group":"self-hosted-linux","labels":["linux","x64"]}'`) - and is applied with
+  `fromJSON`.
+
 ### Changed
 
 - **.NET 8 and .NET 9 are no longer supported.** Both reached end of support on 2026-11-10, so
