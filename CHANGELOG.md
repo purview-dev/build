@@ -47,6 +47,13 @@ release summarise what the commits recorded rather than what was written at the 
 
 ### Fixed
 
+- **The release action failed on a self-hosted runner with `mkdir: Permission denied`.**
+  `actions/purview-release` pinned an older `actions/setup-dotnet` build than the rest of the
+  repository, and that build has no fallback when the default install directory
+  (`/usr/share/dotnet`) is not writable by the runner's user. The pin is now the same one the
+  build action and `actions/dotnet-sdk` use, which falls back to a directory in the runner's
+  home and reports why.
+
 - **`dotnet restore` failed with NU1010.** `System.Security.Cryptography.Pkcs` kept its
   `PackageReference` but lost its `PackageVersion`. Restoring it also stops the vulnerable 8.0.1
   package that `NuGet.Packaging` pulls transitively from being resolved.
