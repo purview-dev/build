@@ -155,7 +155,7 @@ jobs:
       # JavaScript tooling (Astro and anything it shells out to) checks `process.versions.node`
       # and refuses to run below its minimum. The runner image's Node drifts, so a build that
       # passed can fail later when the image ships a Node below a tool's floor; pin it instead.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ inputs.node-version }}
 
