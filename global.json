@@ -3,7 +3,7 @@
     "version": "11.0.100"
   },
   "msbuild-sdks": {
-    "Purview.BuildSdk": "2.2.2"
+    "Purview.BuildSdk": "2.4.0"
   },
   "test": {
     "runner": "Microsoft.Testing.Platform"
