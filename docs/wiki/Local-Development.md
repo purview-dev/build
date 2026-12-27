@@ -4,6 +4,10 @@ Local work uses the `just` recipes in the `Justfile` (which delegate to plain `d
 
 ## This repository runs its own build
 
+`Purview.Build` is the NuGet package ID and therefore the `purview.build` key in
+`.config/dotnet-tools.json`; the command it installs is **`purview-build`** (hyphenated). Run
+`dotnet purview-build` (or `dotnet tool run purview-build`), never `dotnet purview.build`.
+
 `Purview.Build` is an ordinary .NET local tool in a consuming repository, pinned in
 `.config/dotnet-tools.json` and installed by `dotnet tool restore`. **This repository is the
 exception:** it never resolves `Purview.Build` from a feed, because a released version standing in for
@@ -59,6 +63,28 @@ packs from source into `artifacts/dogfood`, installs from that folder alone (`--
 
 `just pipeline-*` runs `dotnet tool restore` (for CSharpier) and `just build-local-tool`, then runs
 the freshly built `.tools/local/Purview.Build`.
+
+The tool exposes the Modular Pipelines v4 planning and selection switches. From `just`, pass them
+after the recipe:
+
+```shell
+just pipeline-pr --list-modules
+just pipeline-pr --dry-run
+just pipeline-pr --validate
+just pipeline-pr --graph mermaid artifacts/dependency-graph.mmd
+just pipeline-pr --module BuildModule
+```
+
+Built-in pipeline commands and configuration overrides can be combined; the tool hands the pipeline
+switches to Modular Pipelines and the remaining arguments to its configuration provider.
+
+## Run reports and history
+
+Modular Pipelines V4 writes a JSON run report on CI to `artifacts/run-report.json` (uploaded by this
+repository's `ci.yml` and `release.yml` as the `purview-build-run-report` artifact) and appends a
+dependency graph plus run summary to the GitHub job step summary. Local runs keep the last 20 reports
+under `.modularpipelines/run-history/` (gitignored) to show duration deltas on the next run. Report
+excerpts include the last 8 KiB of each module's masked output.
 
 ## Answering "did I break anything?"
 

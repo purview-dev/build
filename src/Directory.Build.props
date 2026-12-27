@@ -3,6 +3,7 @@
 		<NamespacePrefix>Purview.Build</NamespacePrefix>
 		<RepositoryUrl>https://github.com/purview-dev/build</RepositoryUrl>
 		<ExcludePurviewTelemetry>true</ExcludePurviewTelemetry>
+		<TargetFramework>net11.0</TargetFramework>
 	</PropertyGroup>
 
 	<Import Sdk="Purview.BuildSdk" Project="Sdk.props" />

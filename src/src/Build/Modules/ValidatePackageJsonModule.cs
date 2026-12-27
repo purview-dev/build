@@ -1,8 +1,3 @@
-using ModularPipelines.Attributes;
-using ModularPipelines.Configuration;
-using ModularPipelines.Context;
-using ModularPipelines.Models;
-using ModularPipelines.Modules;
 using Purview.Build.PackageJson;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -14,9 +9,9 @@ namespace Purview.Build.Modules;
 /// the repository's kind is expected to declare.
 /// </summary>
 /// <remarks>
-/// Opt-in through <c>PackageJson:Enabled</c>: the file already exists everywhere, so holding it to a
-/// standard is a deliberate decision. The same checks are always available on their own through
-/// <c>purview-build package-validate</c>, which needs no configuration at all.
+/// Enabled by default whenever the repository has a root <c>package.json</c>; set
+/// <c>PackageJson:Enabled=false</c> to opt out. The same checks are always available on their own
+/// through <c>purview-build package-validate</c>, which needs no configuration at all.
 /// </remarks>
 [ModuleCategory("Build")]
 [DependsOn<VersionModule>]
@@ -26,20 +21,35 @@ public sealed class ValidatePackageJsonModule(
 	IOptions<PackageJsonValidationSettings> packageJsonSettings
 ) : Module<PackageJsonValidationReport>
 {
-	protected override ModuleConfiguration Configure() =>
-		ModuleConfiguration
-			.Create()
-			.WithSkipWhen(_ =>
-				packageJsonSettings.Value.Enabled
-					? SkipDecision.DoNotSkip
-					: SkipDecision.Skip(
-						"package.json validation is opt-in. Set PackageJson__Enabled=true to enable it, "
-							+ "or run 'purview-build package-validate' on its own."
-					)
-			)
-			.Build();
+	internal static SkipDecision GetSkipDecision(
+		PackageJsonValidationSettings settings,
+		string repositoryRoot
+	)
+	{
+		if (!settings.Enabled)
+		{
+			return SkipDecision.Skip(
+				"package.json validation is disabled. Set PackageJson__Enabled=true to enable it, "
+					+ "or run 'purview-build package-validate' on its own."
+			);
+		}
 
-	protected override async Task<PackageJsonValidationReport?> ExecuteAsync(
+		return File.Exists(Path.Combine(repositoryRoot, PackageJsonValidationRunner.FileName))
+			? SkipDecision.DoNotSkip
+			: SkipDecision.Skip("No package.json exists at the repository root.");
+	}
+
+	protected override void Configure([NotNull] ModuleConfigurationBuilder module)
+	{
+		var skipDecision = GetSkipDecision(
+			packageJsonSettings.Value,
+			PathHelpers.FindRepositoryRoot()
+		);
+
+		module.WithSkipWhen(_ => skipDecision);
+	}
+
+	protected override async Task<PackageJsonValidationReport> ExecuteAsync(
 		[NotNull] IModuleContext context,
 		CancellationToken cancellationToken
 	)

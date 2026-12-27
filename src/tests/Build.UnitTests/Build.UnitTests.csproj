@@ -2,4 +2,10 @@
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Testing.Extensions.VSTestBridge" />
 	</ItemGroup>
+
+	<!-- ModularPipelines V4 adds a buildTransitive global using for its root namespace, whose
+	     NotInParallelAttribute collides with TUnit's. These tests do not use its types directly. -->
+	<ItemGroup>
+		<Using Remove="ModularPipelines" />
+	</ItemGroup>
 </Project>

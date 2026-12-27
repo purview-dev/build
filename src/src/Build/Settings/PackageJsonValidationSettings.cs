@@ -29,13 +29,27 @@ public enum PackageJsonProfile
 }
 
 /// <summary>
-/// Opt-in validation of the repository root <c>package.json</c> against the content a
-/// best-in-class package of the repository's kind is expected to declare.
+/// Severity assigned to package.json validation findings for a document with the matching
+/// <c>private</c> flag.
+/// </summary>
+public enum PackageJsonSeverity
+{
+	/// <summary>The finding is reported but does not fail the run.</summary>
+	Warning,
+
+	/// <summary>The finding fails the run.</summary>
+	Error,
+}
+
+/// <summary>
+/// Validation of the repository root <c>package.json</c> against the content a best-in-class package
+/// of the repository's kind is expected to declare.
 /// </summary>
 /// <remarks>
-/// Off by default: the file already exists in every consuming repository, so enabling this is a
-/// deliberate decision to hold it to a standard. The <c>package-validate</c> command runs the same
-/// checks on their own, whether or not this section enables the pipeline step.
+/// Enabled by default whenever the repository has a root <c>package.json</c>. Findings on a private
+/// file warn by default, while findings on a public file error; both defaults are configurable. The
+/// <c>package-validate</c> command runs the same checks on their own, whether or not this section
+/// enables the pipeline step.
 /// </remarks>
 public sealed record PackageJsonValidationSettings
 {
@@ -44,8 +58,11 @@ public sealed record PackageJsonValidationSettings
 	/// <summary>
 	/// When true, <see cref="Modules.ValidatePackageJsonModule"/> runs as part of the pipeline.
 	/// </summary>
-	/// <remarks>Defaults to <see langword="false"/>: the check is opt-in.</remarks>
-	public bool Enabled { get; init; }
+	/// <remarks>
+	/// Defaults to <see langword="true"/>. The module skips automatically when the repository has no
+	/// root <c>package.json</c>.
+	/// </remarks>
+	public bool Enabled { get; init; } = true;
 
 	/// <summary>
 	/// The registry profile whose rules apply, or <see cref="PackageJsonProfile.Auto"/> to derive it
@@ -64,6 +81,18 @@ public sealed record PackageJsonValidationSettings
 	/// <c>["funding"]</c>. Any that is missing or empty is reported by <c>PKG014</c>.
 	/// </summary>
 	public string[] AdditionalRequiredFields { get; init; } = [];
+
+	/// <summary>
+	/// Severity applied to findings when the file declares <c>"private": true</c>.
+	/// </summary>
+	/// <remarks>Defaults to <see cref="PackageJsonSeverity.Warning"/>.</remarks>
+	public PackageJsonSeverity PrivateSeverity { get; init; } = PackageJsonSeverity.Warning;
+
+	/// <summary>
+	/// Severity applied to findings when the file is public (does not declare <c>"private": true</c>).
+	/// </summary>
+	/// <remarks>Defaults to <see cref="PackageJsonSeverity.Error"/>.</remarks>
+	public PackageJsonSeverity PublicSeverity { get; init; } = PackageJsonSeverity.Error;
 
 	/// <summary>
 	/// When true, a warning-level finding fails the run exactly as an error-level one does. Useful

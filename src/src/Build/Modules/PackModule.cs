@@ -1,10 +1,5 @@
-using ModularPipelines.Attributes;
-using ModularPipelines.Configuration;
 using ModularPipelines.Context;
-using ModularPipelines.DotNet.Extensions;
 using ModularPipelines.DotNet.Options;
-using ModularPipelines.Models;
-using ModularPipelines.Modules;
 using Purview.Build.Release;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
@@ -12,23 +7,20 @@ using System.IO.Compression;
 namespace Purview.Build.Modules;
 
 [ModuleCategory("Build")]
-[DependsOn<RunTestsModule>]
+[DependsOn<RunTestsModule>(Optional = true)]
 [DependsOn<VersionModule>]
 public sealed class PackModule(IOptions<BuildSettings> settings) : Module<CommandResult[]>
 {
-	protected override ModuleConfiguration Configure() =>
-		ModuleConfiguration
-			.Create()
-			.WithSkipWhen(_ =>
-				!settings.Value.RunPack
-					? SkipDecision.Skip(
-						"Packing is disabled. Set Build__RunPack=true to enable it."
-					)
-					: SkipDecision.DoNotSkip
-			)
-			.Build();
+	protected override void Configure([NotNull] ModuleConfigurationBuilder module)
+	{
+		var skipDecision = !settings.Value.RunPack
+			? SkipDecision.Skip("Packing is disabled. Set Build__RunPack=true to enable it.")
+			: SkipDecision.DoNotSkip;
 
-	protected override async Task<CommandResult[]?> ExecuteAsync(
+		module.WithSkipWhen(_ => skipDecision);
+	}
+
+	protected override async Task<CommandResult[]> ExecuteAsync(
 		[NotNull] IModuleContext context,
 		CancellationToken cancellationToken
 	)
@@ -71,8 +63,8 @@ public sealed class PackModule(IOptions<BuildSettings> settings) : Module<Comman
 		var version = unit.Version.ToString();
 
 		var result = await context
-			.DotNet()
-			.Pack(
+			.Tools.DotNet
+			.PackAsync(
 				new DotNetPackOptions
 				{
 					ProjectSolution = settings.Value.Solution,

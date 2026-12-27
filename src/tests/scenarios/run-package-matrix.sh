@@ -48,6 +48,8 @@ while [ "$index" -lt "$count" ]; do
 			Profile: (.profile // "Auto"),
 			DisabledRules: (.disabledRules // []),
 			AdditionalRequiredFields: (.additionalRequiredFields // []),
+			PrivateSeverity: (.privateSeverity // "Warning"),
+			PublicSeverity: (.publicSeverity // "Error"),
 			TreatWarningsAsErrors: (.treatWarningsAsErrors // false)
 		}
 	}' > "$case_dir/purview-build.json"

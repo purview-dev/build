@@ -1,4 +1,4 @@
-using ModularPipelines.Models;
+using ModularPipelines.Options;
 using Purview.Build.Configuration;
 
 namespace Purview.Build.Helpers;
@@ -25,23 +25,44 @@ static class BuildPipeline
 		ArgumentNullException.ThrowIfNull(startup);
 
 		var args = commandLine.PipelineArguments;
-		var builder = Pipeline.CreateBuilder(args);
+		var builder = Pipeline.CreateBuilder(
+			new PipelineBuilderSettings
+			{
+				Args = args,
+				// The v4 pipeline parses its own planning/selection switches from these arguments and
+				// keeps only host arguments for configuration binding.
+				WorkingDirectory = startup.RepositoryRoot,
+			}
+		);
 
-		ConfigurationChain.Apply(builder.Configuration, startup, args);
+		ConfigurationChain.ApplyToPipeline(builder, startup);
 		ApplyLogLevel(builder);
 		BindSettings(builder);
 		ValidateConfiguration(builder, startup);
 		AddGitHubClient(builder);
 		AddModules(builder);
 
-		builder.ConfigurePipelineOptions(options =>
-		{
-			options.ThrowOnPipelineFailure = false;
+		builder.ConfigureOptions(options =>
+			options with
+			{
+				FailureMode = FailureMode.ContinueOnFailure,
+				ThrowOnPipelineFailure = false,
 
-			// The ModularPipelines ASCII logo is third-party branding, not build output: a run starts
-			// with the tool's own version line.
-			options.PrintLogo = false;
-		});
+				// The ModularPipelines ASCII logo is third-party branding, not build output: a run starts
+				// with the tool's own version line.
+				Console = options.Console with { PrintLogo = false },
+
+				// Keep V4's run report and bounded local history. CI writes artifacts/run-report.json
+				// (uploaded by this repository's workflows); local runs keep duration deltas under
+				// .modularpipelines/run-history. Output excerpts make a failed CI report diagnosable
+				// without the raw log; V4 masks registered secrets before retaining them.
+				RunReport = options.RunReport with
+				{
+					PipelineIdentity = "purview-build",
+					IncludeModuleOutput = true,
+				},
+			}
+		);
 
 		// Modules resolve every configured path relative to the repository root.
 		Environment.CurrentDirectory = startup.RepositoryRoot;
@@ -50,7 +71,7 @@ static class BuildPipeline
 
 		var summary = await pipeline.RunAsync();
 
-		return summary.GetFailedModuleResults();
+		return [.. summary.Failures, .. summary.IgnoredFailures];
 	}
 
 	/// <summary>
@@ -80,7 +101,7 @@ static class BuildPipeline
 	{
 		var configured = builder.Configuration[$"{BuildSettings.SectionName}:{nameof(BuildSettings.LogLevel)}"];
 
-		builder.SetLogLevel(
+		builder.Logging.SetMinimumLevel(
 			Enum.TryParse<LogLevel>(configured, ignoreCase: true, out var logLevel)
 				? logLevel
 				: LogLevel.Information

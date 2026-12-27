@@ -1,8 +1,3 @@
-using ModularPipelines.Attributes;
-using ModularPipelines.Configuration;
-using ModularPipelines.Context;
-using ModularPipelines.Models;
-using ModularPipelines.Modules;
 using NuGet.Versioning;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
@@ -10,29 +5,29 @@ using System.Diagnostics.CodeAnalysis;
 namespace Purview.Build.Modules;
 
 [ModuleCategory("Build")]
-[DependsOn<PackModule>]
-[DependsOn<ValidatePackModule>]
+[DependsOn<PackModule>(Optional = true)]
+[DependsOn<ValidatePackModule>(Optional = true)]
 public sealed class PublishLocalNuGetModule(
 	IOptions<PublishLocalNuGetSettings> localNuGetFeedSettings,
 	IOptions<ReleaseSettings> releaseSettings,
 	IOptions<BuildSettings> buildSettings
-) : Module<CommandResult>
+) : Module<CommandResult?>
 {
-	protected override ModuleConfiguration Configure() =>
-		ModuleConfiguration
-			.Create()
-			// ExecutionEnvironment, not ctx.IsRunningLocally(): ConfigurationPreflight decides whether to
-			// require a local feed path using the same predicate, and the two must not disagree.
-			.WithSkipWhen(_ =>
-				LocalNuGetPublishing.DisabledReason(
-					buildSettings.Value.ProjectType,
-					releaseSettings.Value.Mode,
-					ExecutionEnvironment.IsRunningLocally()
-				) is { } reason
-					? SkipDecision.Skip(reason)
-					: SkipDecision.DoNotSkip
-			)
-			.Build();
+	protected override void Configure([NotNull] ModuleConfigurationBuilder module)
+	{
+		// ExecutionEnvironment, not ctx.IsRunningLocally(): ConfigurationPreflight decides whether to
+		// require a local feed path using the same predicate, and the two must not disagree.
+		var skipDecision =
+			LocalNuGetPublishing.DisabledReason(
+				buildSettings.Value.ProjectType,
+				releaseSettings.Value.Mode,
+				ExecutionEnvironment.IsRunningLocally()
+			) is { } reason
+				? SkipDecision.Skip(reason)
+				: SkipDecision.DoNotSkip;
+
+		module.WithSkipWhen(_ => skipDecision);
+	}
 
 	// See ConfigurationPreflight.ValidateLocalNuGet: DataAnnotations has no trim-safe entry point, and
 	// the settings type carries no DisplayNameAttribute for it to reflect over.
@@ -134,14 +129,14 @@ public sealed class PublishLocalNuGetModule(
 		{
 			context.Logger.LogInformation("Clearing local NuGet package cache...");
 
-			var globalPackagesResult = await context.Shell.Command.ExecuteCommandLineTool(
+			var globalPackagesResult = await context.Shell.RunAsync(
 				DotNetCLIOptions.Create("nuget", "locals", "global-packages", "--list"),
 				cancellationToken: cancellationToken
 			);
 			if (globalPackagesResult.ExitCode != 0)
 				return globalPackagesResult;
 
-			var httpCacheResult = await context.Shell.Command.ExecuteCommandLineTool(
+			var httpCacheResult = await context.Shell.RunAsync(
 				DotNetCLIOptions.Create("nuget", "locals", "http-cache", "--list"),
 				cancellationToken: cancellationToken
 			);
@@ -223,7 +218,7 @@ public sealed class PublishLocalNuGetModule(
 		{
 			context.Logger.LogInformation("Shutting down dotnet builder server...");
 
-			return await context.Shell.Command.ExecuteCommandLineTool(
+			return await context.Shell.RunAsync(
 				DotNetCLIOptions.Create("build-server", "shutdown"),
 				cancellationToken: cancellationToken
 			);

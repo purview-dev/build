@@ -195,6 +195,10 @@ dotnet tool install Purview.Build
 dotnet purview-build
 ```
 
+`Purview.Build` is the NuGet package ID, so it is the `purview.build` key in
+`.config/dotnet-tools.json`, but the installed command is **`purview-build`** (hyphenated). Run
+`dotnet purview-build` or `dotnet tool run purview-build`; `dotnet purview.build` is not a command.
+
 `Purview.Build` is an ordinary .NET local tool: the manifest pins the version and `dotnet tool restore`
 installs it. Pass `--version` to pin explicitly; omit it to take the latest stable release.
 
@@ -251,7 +255,9 @@ Secrets must not be committed. They are supplied through `NUGET_APIKEY` (or `NuG
 
 Release eligibility is rule-based and selected per repository with `Release:Eligibility:Policy`: `ReleaseOnMain` (the default, reproducing the pipeline's long-standing behaviour), `TrunkReservesMinor` (per-line release branches), or `FourPartServicing`. Run `purview-build release-explain` to see the decision, the rule trail and the publication that would result, without running anything. See [release models](docs/wiki/Release-Models.md).
 
-The root `package.json` can be checked against the content a best-in-class package of the repository's kind is expected to declare: run `purview-build package-validate` (exit `0`/`1`, `--format=json` for a workflow), and set `PackageJson:Enabled=true` to add it to the pipeline. A `.NET` repository that packs, one that does not, a published npm package and a web application are judged differently — descriptions, versions, licence, repository, author, engines, scripts and the `private` flag — and every rule is reported, in ID order. See [package.json validation](docs/wiki/Package-Json-Validation.md).
+The root `package.json` is checked by default in the pipeline (set `PackageJson:Enabled=false` to opt out) and on its own with `purview-build package-validate` (exit `0`/`1`, `--format=json` for a workflow). Findings warn by default for a private file (`PackageJson:PrivateSeverity`) and error by default for a public file (`PackageJson:PublicSeverity`). A `.NET` repository that packs, one that does not, a published npm package and a web application are judged differently - descriptions, versions, licence, repository, author, engines, scripts and the `private` flag - and every rule is reported, in ID order. See [package.json validation](docs/wiki/Package-Json-Validation.md).
+
+Agent Skills from the purview.dev product catalogue can be managed with `purview-build skills`: `skills list` (the default) lists every Purview skill project and its local install state, `skills install [project...]` and `skills uninstall [project...]` select projects to add or remove (interactive multi-select when no project is named), `skills update` updates every installed skill from every source and discovers new or missing skills, and `skills check` reports missing skills, available updates and local changes without mutating anything. `--format=json` emits the report. See [Agent Skills](docs/wiki/Skills.md).
 
 See the [Documentation](#documentation) section below for the architecture, configuration reference, and release strategy.
 

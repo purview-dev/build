@@ -21,10 +21,18 @@ Two ways in:
 | Invocation | Behaviour |
 | --- | --- |
 | `purview-build package-validate` | runs on its own, builds **no pipeline**, exits `0` on pass / `1` on fail |
-| `PackageJson:Enabled=true` | adds the module to the pipeline, gated on `Version` |
+| default pipeline | `ValidatePackageJsonModule` runs whenever the repository has a root `package.json`; `PackageJson:Enabled=false` opts out |
 
 `package-validate` needs no configuration and no build, so it is the cheapest PR gate: try it before
 changing any settings.
+
+## Visibility controls the default severity
+
+A private file (`"private": true`) **warns** by default and a public file **errors** by default.
+Both are configurable: `PackageJson:PrivateSeverity` (default `Warning`) and
+`PackageJson:PublicSeverity` (default `Error`) accept `Warning` or `Error`. Every finding from a
+rule is normalised to the chosen severity, and `TreatWarningsAsErrors=true` still escalates warnings.
+A missing root `package.json` skips the pipeline module; `package-validate` reports `PKG000`.
 
 ## The profile is the whole design
 
@@ -49,7 +57,8 @@ A `.NET` file that is not `private` is only a warning: it is not an npm package,
 
 ## The rules
 
-Rule IDs are permanent. Severity is stated per profile.
+Rule IDs are permanent. The table states each rule's profile-native finding; the visibility
+severity above (`PrivateSeverity`/`PublicSeverity`) normalises findings to `Warning` or `Error`.
 
 | Rule | Checks | Severity |
 | --- | --- | --- |
@@ -112,10 +121,12 @@ Read `errors`/`warnings` for a summary, `results` for which rules ran and which 
 
 | Key | Effect |
 | --- | --- |
-| `PackageJson:Enabled` | adds the step to the pipeline; off by default |
+| `PackageJson:Enabled` | runs the step in the pipeline; on by default and skips when no `package.json` exists |
 | `PackageJson:Profile` | `Auto` (default), `DotNetNuGet`, `DotNetSolution`, `WebPackage`, `WebApp` |
 | `PackageJson:DisabledRules` | `PKG0nn` IDs to skip, e.g. `["PKG008"]`. Unknown IDs are ignored |
 | `PackageJson:AdditionalRequiredFields` | extra top-level fields this repository requires, e.g. `["funding"]` |
+| `PackageJson:PrivateSeverity` | `Warning` (default) or `Error` for findings on a private file |
+| `PackageJson:PublicSeverity` | `Error` (default) or `Warning` for findings on a public file |
 | `PackageJson:TreatWarningsAsErrors` | fail on a warning too, once the file is clean |
 
 Starting from `Auto` on an existing repository usually reports warnings from `PKG007`, `PKG008` and

@@ -211,7 +211,7 @@
 				"Enabled": {
 					"type": "boolean",
 					"description": "When true, ValidatePackageJsonModule runs as part of the pipeline.",
-					"default": false
+					"default": true
 				},
 				"Profile": {
 					"type": "string",
@@ -241,6 +241,24 @@
 					"description": "Extra top-level fields the repository requires on top of the built-in rules, e.g. [\u0022funding\u0022]. Any that is missing or empty is reported by PKG014.",
 					"default": []
 				},
+				"PrivateSeverity": {
+					"type": "string",
+					"enum": [
+						"Warning",
+						"Error"
+					],
+					"description": "Severity applied to findings when the file declares \u0022private\u0022: true.",
+					"default": "Warning"
+				},
+				"PublicSeverity": {
+					"type": "string",
+					"enum": [
+						"Warning",
+						"Error"
+					],
+					"description": "Severity applied to findings when the file is public (does not declare \u0022private\u0022: true).",
+					"default": "Error"
+				},
 				"TreatWarningsAsErrors": {
 					"type": "boolean",
 					"description": "When true, a warning-level finding fails the run exactly as an error-level one does. Useful once the file is clean, to stop it drifting back.",
@@ -251,7 +269,7 @@
 			"patternProperties": {
 				"^\\$": true
 			},
-			"description": "Opt-in validation of the repository root package.json against the content a best-in-class package of the repository\u0027s kind is expected to declare."
+			"description": "Validation of the repository root package.json against the content a best-in-class package of the repository\u0027s kind is expected to declare."
 		},
 		"NuGet": {
 			"type": "object",

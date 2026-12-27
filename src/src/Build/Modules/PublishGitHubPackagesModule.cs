@@ -1,8 +1,3 @@
-using ModularPipelines.Attributes;
-using ModularPipelines.Configuration;
-using ModularPipelines.Context;
-using ModularPipelines.Models;
-using ModularPipelines.Modules;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Purview.Build.Modules;
@@ -24,9 +19,9 @@ namespace Purview.Build.Modules;
 /// </para>
 /// </remarks>
 [ModuleCategory("Release")]
-[DependsOn<PackModule>]
-[DependsOn<ValidatePackModule>]
-[DependsOn<RunTestsModule>]
+[DependsOn<PackModule>(Optional = true)]
+[DependsOn<ValidatePackModule>(Optional = true)]
+[DependsOn<RunTestsModule>(Optional = true)]
 public sealed class PublishGitHubPackagesModule(
 	IOptions<BuildSettings> buildSettings,
 	IOptions<NuGetSettings> nugetSettings,
@@ -40,21 +35,21 @@ public sealed class PublishGitHubPackagesModule(
 	/// </summary>
 	const string SourceName = "purview-github-packages";
 
-	protected override ModuleConfiguration Configure() =>
-		ModuleConfiguration
-			.Create()
-			.WithSkipWhen(_ =>
-				GitHubPackagesPublishing.DisabledReason(
-					buildSettings.Value.ProjectType,
-					releaseSettings.Value,
-					nugetSettings.Value
-				) is { } reason
-					? SkipDecision.Skip(reason)
-					: SkipDecision.DoNotSkip
-			)
-			.Build();
+	protected override void Configure([NotNull] ModuleConfigurationBuilder module)
+	{
+		var skipDecision =
+			GitHubPackagesPublishing.DisabledReason(
+				buildSettings.Value.ProjectType,
+				releaseSettings.Value,
+				nugetSettings.Value
+			) is { } reason
+				? SkipDecision.Skip(reason)
+				: SkipDecision.DoNotSkip;
 
-	protected override async Task<CommandResult[]?> ExecuteAsync(
+		module.WithSkipWhen(_ => skipDecision);
+	}
+
+	protected override async Task<CommandResult[]> ExecuteAsync(
 		[NotNull] IModuleContext context,
 		CancellationToken cancellationToken
 	)
@@ -88,6 +83,8 @@ public sealed class PublishGitHubPackagesModule(
 					+ "The shared release workflow provides it automatically; a manual run must export it."
 			);
 		}
+
+		context.Security.Secrets.AddSecret(token);
 
 		var configPath = GitHubPackagesPublishing.WritePushConfig(feedUrl, username, token);
 
@@ -147,7 +144,7 @@ public sealed class PublishGitHubPackagesModule(
 		string configPath,
 		CancellationToken cancellationToken
 	) =>
-		context.Shell.Command.ExecuteCommandLineTool(
+		context.Shell.RunAsync(
 			DotNetCLIOptions.Create(
 				"nuget",
 				"push",

@@ -7,9 +7,10 @@
 		"",
 		"Fields: profile (PackageJson:Profile, default Auto), projectType (Build:ProjectType),",
 		"packsNuGetPackages (Build:RunPack), runTests/runLint, additionalRequiredFields, disabledRules,",
-		"treatWarningsAsErrors, packageJson (the file's contents), and the expected succeeded/exitCode/",
-		"profile plus the exact rule IDs that must fail and warn. 'errors' and 'warnings' are rule IDs,",
-		"not messages, so rewording a finding is not a fixture change."
+		"privateSeverity/publicSeverity (PackageJson:PrivateSeverity/PublicSeverity, defaults",
+		"Warning/Error), treatWarningsAsErrors, packageJson (the file's contents), and the expected",
+		"succeeded/exitCode/profile plus the exact rule IDs that must fail and warn. 'errors' and",
+		"'warnings' are rule IDs, not messages, so rewording a finding is not a fixture change."
 	],
 	"scenarios": [
 		{
@@ -131,8 +132,8 @@
 			}
 		},
 		{
-			"name": "dotnet-missing-description-fails",
-			"why": "The description is what a registry search result shows, so its absence is an error.",
+			"name": "dotnet-missing-description-warns-when-private",
+			"why": "A private package.json warns by default, so a missing description is advisory.",
 			"profile": "Auto",
 			"projectType": "DotNet",
 			"packsNuGetPackages": true,
@@ -148,11 +149,11 @@
 				"private": true
 			},
 			"expected": {
-				"succeeded": false,
-				"exitCode": 1,
+				"succeeded": true,
+				"exitCode": 0,
 				"profile": "DotNetNuGet",
-				"errors": ["PKG003"],
-				"warnings": []
+				"errors": [],
+				"warnings": ["PKG003"]
 			}
 		},
 		{
@@ -182,8 +183,8 @@
 			}
 		},
 		{
-			"name": "dotnet-missing-license-fails",
-			"why": "A consumer cannot act on a package that declares no licence at all.",
+			"name": "dotnet-missing-license-warns-when-private",
+			"why": "A private package.json warns by default, so a missing licence is advisory.",
 			"profile": "Auto",
 			"projectType": "DotNet",
 			"packsNuGetPackages": true,
@@ -199,11 +200,11 @@
 				"private": true
 			},
 			"expected": {
-				"succeeded": false,
-				"exitCode": 1,
+				"succeeded": true,
+				"exitCode": 0,
 				"profile": "DotNetNuGet",
-				"errors": ["PKG004"],
-				"warnings": []
+				"errors": [],
+				"warnings": ["PKG004"]
 			}
 		},
 		{
@@ -257,8 +258,8 @@
 			}
 		},
 		{
-			"name": "dotnet-missing-repository-fails",
-			"why": "A published package with no source link cannot be inspected or contributed to.",
+			"name": "dotnet-missing-repository-warns-when-private",
+			"why": "A private package.json warns by default, so a missing repository is advisory.",
 			"profile": "Auto",
 			"projectType": "DotNet",
 			"packsNuGetPackages": true,
@@ -274,11 +275,11 @@
 				"private": true
 			},
 			"expected": {
-				"succeeded": false,
-				"exitCode": 1,
+				"succeeded": true,
+				"exitCode": 0,
 				"profile": "DotNetNuGet",
-				"errors": ["PKG005"],
-				"warnings": []
+				"errors": [],
+				"warnings": ["PKG005"]
 			}
 		},
 		{
@@ -308,8 +309,8 @@
 			}
 		},
 		{
-			"name": "dotnet-missing-author-fails",
-			"why": "A published package needs a named maintainer.",
+			"name": "dotnet-missing-author-warns-when-private",
+			"why": "A private package.json warns by default, so a missing author is advisory.",
 			"profile": "Auto",
 			"projectType": "DotNet",
 			"packsNuGetPackages": true,
@@ -325,16 +326,16 @@
 				"private": true
 			},
 			"expected": {
-				"succeeded": false,
-				"exitCode": 1,
+				"succeeded": true,
+				"exitCode": 0,
 				"profile": "DotNetNuGet",
-				"errors": ["PKG006"],
-				"warnings": []
+				"errors": [],
+				"warnings": ["PKG006"]
 			}
 		},
 		{
-			"name": "dotnet-not-private-warns",
-			"why": "A .NET repository's file is not an npm package, so npm terms it publishable until 'private' is set.",
+			"name": "dotnet-not-private-errors",
+			"why": "A public file errors by default, including the finding that a .NET repository should mark it private.",
 			"profile": "Auto",
 			"projectType": "DotNet",
 			"packsNuGetPackages": true,
@@ -350,11 +351,11 @@
 				"keywords": ["widgets"]
 			},
 			"expected": {
-				"succeeded": true,
-				"exitCode": 0,
+				"succeeded": false,
+				"exitCode": 1,
 				"profile": "DotNetNuGet",
-				"errors": [],
-				"warnings": ["PKG009"]
+				"errors": ["PKG009"],
+				"warnings": []
 			}
 		},
 		{
@@ -384,8 +385,8 @@
 			}
 		},
 		{
-			"name": "dotnet-missing-version-fails",
-			"why": "The version is the pipeline's release version, so its absence is fatal wherever it is read.",
+			"name": "dotnet-missing-version-warns-when-private",
+			"why": "A private package.json warns by default, so a missing version is advisory.",
 			"profile": "Auto",
 			"projectType": "DotNet",
 			"packsNuGetPackages": true,
@@ -401,11 +402,11 @@
 				"private": true
 			},
 			"expected": {
-				"succeeded": false,
-				"exitCode": 1,
+				"succeeded": true,
+				"exitCode": 0,
 				"profile": "DotNetNuGet",
-				"errors": ["PKG002"],
-				"warnings": []
+				"errors": [],
+				"warnings": ["PKG002"]
 			}
 		},
 		{
@@ -435,8 +436,8 @@
 			}
 		},
 		{
-			"name": "dotnet-extra-required-field-fails",
-			"why": "PackageJson:AdditionalRequiredFields is the escape hatch for one organisation's own requirement.",
+			"name": "dotnet-extra-required-field-warns-when-private",
+			"why": "A private package.json warns by default, including an additional required field.",
 			"profile": "Auto",
 			"projectType": "DotNet",
 			"packsNuGetPackages": true,
@@ -454,16 +455,16 @@
 				"private": true
 			},
 			"expected": {
-				"succeeded": false,
-				"exitCode": 1,
+				"succeeded": true,
+				"exitCode": 0,
 				"profile": "DotNetNuGet",
-				"errors": ["PKG014"],
-				"warnings": []
+				"errors": [],
+				"warnings": ["PKG014"]
 			}
 		},
 		{
-			"name": "web-package-private-fails",
-			"why": "A published npm package cannot be private: npm refuses to publish it. The profile is declared, since Auto derives the profile FROM the flag.",
+			"name": "web-package-private-warns",
+			"why": "A private file warns by default, including a private flag that contradicts an explicit WebPackage profile.",
 			"profile": "WebPackage",
 			"projectType": "Web",
 			"packsNuGetPackages": false,
@@ -489,11 +490,11 @@
 				}
 			},
 			"expected": {
-				"succeeded": false,
-				"exitCode": 1,
+				"succeeded": true,
+				"exitCode": 0,
 				"profile": "WebPackage",
-				"errors": ["PKG009"],
-				"warnings": []
+				"errors": [],
+				"warnings": ["PKG009"]
 			}
 		},
 		{
@@ -628,8 +629,8 @@
 			}
 		},
 		{
-			"name": "web-package-missing-keywords-warns",
-			"why": "Keywords drive registry discovery, so a published package without them is hard to find.",
+			"name": "web-package-missing-keywords-errors",
+			"why": "A public package fails by default when it declares no keywords.",
 			"profile": "Auto",
 			"projectType": "Web",
 			"packsNuGetPackages": false,
@@ -653,11 +654,11 @@
 				}
 			},
 			"expected": {
-				"succeeded": true,
-				"exitCode": 0,
+				"succeeded": false,
+				"exitCode": 1,
 				"profile": "WebPackage",
-				"errors": [],
-				"warnings": ["PKG008"]
+				"errors": ["PKG008"],
+				"warnings": []
 			}
 		},
 		{
@@ -725,8 +726,8 @@
 			}
 		},
 		{
-			"name": "web-package-missing-entry-point-warns",
-			"why": "Without an entry point a consumer cannot import the published package.",
+			"name": "web-package-missing-entry-point-errors",
+			"why": "A public package fails by default when it declares no entry point.",
 			"profile": "Auto",
 			"projectType": "Web",
 			"packsNuGetPackages": false,
@@ -750,16 +751,16 @@
 				}
 			},
 			"expected": {
-				"succeeded": true,
-				"exitCode": 0,
+				"succeeded": false,
+				"exitCode": 1,
 				"profile": "WebPackage",
-				"errors": [],
-				"warnings": ["PKG011"]
+				"errors": ["PKG011"],
+				"warnings": []
 			}
 		},
 		{
-			"name": "web-package-missing-files-warns",
-			"why": "Without 'files', npm publishes everything that is not ignored, which is rarely deliberate.",
+			"name": "web-package-missing-files-errors",
+			"why": "A public package fails by default when it declares no files allow-list.",
 			"profile": "Auto",
 			"projectType": "Web",
 			"packsNuGetPackages": false,
@@ -783,11 +784,11 @@
 				}
 			},
 			"expected": {
-				"succeeded": true,
-				"exitCode": 0,
+				"succeeded": false,
+				"exitCode": 1,
 				"profile": "WebPackage",
-				"errors": [],
-				"warnings": ["PKG013"]
+				"errors": ["PKG013"],
+				"warnings": []
 			}
 		},
 		{
@@ -824,8 +825,8 @@
 			}
 		},
 		{
-			"name": "web-package-missing-lint-script-warns",
-			"why": "The lint script is best practice rather than a requirement, so it is only named.",
+			"name": "web-package-missing-lint-script-errors",
+			"why": "A public package fails by default when the lint script is missing.",
 			"profile": "Auto",
 			"projectType": "Web",
 			"packsNuGetPackages": false,
@@ -849,11 +850,11 @@
 				}
 			},
 			"expected": {
-				"succeeded": true,
-				"exitCode": 0,
+				"succeeded": false,
+				"exitCode": 1,
 				"profile": "WebPackage",
-				"errors": [],
-				"warnings": ["PKG012"]
+				"errors": ["PKG012"],
+				"warnings": []
 			}
 		},
 		{
@@ -891,12 +892,80 @@
 			}
 		},
 		{
-			"name": "warnings-fail-when-escalated",
-			"why": "PackageJson:TreatWarningsAsErrors turns the same warning into a failing run.",
+			"name": "private-warnings-fail-when-escalated",
+			"why": "PackageJson:TreatWarningsAsErrors turns a private file's warning into a failing run.",
+			"profile": "Auto",
+			"projectType": "DotNet",
+			"packsNuGetPackages": true,
+			"treatWarningsAsErrors": true,
+			"packageJson": {
+				"name": "contoso.widgets",
+				"version": "1.2.3",
+				"description": "Widgets.",
+				"license": "MIT",
+				"author": { "name": "Contoso" },
+				"homepage": "https://contoso.example/widgets",
+				"bugs": { "url": "https://contoso.example/widgets/issues" },
+				"repository": { "type": "git", "url": "git+https://contoso.example/widgets.git" },
+				"keywords": ["widgets"],
+				"private": true
+			},
+			"expected": {
+				"succeeded": false,
+				"exitCode": 1,
+				"profile": "DotNetNuGet",
+				"errors": [],
+				"warnings": ["PKG003"]
+			}
+		},
+		{
+			"name": "unreadable-file-fails",
+			"why": "A file that cannot be read at all is reported as PKG000, in the same shape as any finding.",
+			"profile": "Auto",
+			"projectType": "DotNet",
+			"packsNuGetPackages": false,
+			"packageJson": [],
+			"expected": {
+				"succeeded": false,
+				"exitCode": 1,
+				"profile": "Auto",
+				"errors": ["PKG000"],
+				"warnings": []
+			}
+		},
+		{
+			"name": "private-severity-error-fails",
+			"why": "PackageJson:PrivateSeverity=Error makes a private file's findings fail the run.",
+			"profile": "Auto",
+			"projectType": "DotNet",
+			"packsNuGetPackages": true,
+			"privateSeverity": "Error",
+			"packageJson": {
+				"name": "contoso.widgets",
+				"version": "1.2.3",
+				"license": "MIT",
+				"author": { "name": "Contoso" },
+				"homepage": "https://contoso.example/widgets",
+				"bugs": { "url": "https://contoso.example/widgets/issues" },
+				"repository": { "type": "git", "url": "git+https://contoso.example/widgets.git" },
+				"keywords": ["widgets"],
+				"private": true
+			},
+			"expected": {
+				"succeeded": false,
+				"exitCode": 1,
+				"profile": "DotNetNuGet",
+				"errors": ["PKG003"],
+				"warnings": []
+			}
+		},
+		{
+			"name": "public-severity-warning-warns",
+			"why": "PackageJson:PublicSeverity=Warning downgrades a public file's findings to warnings.",
 			"profile": "Auto",
 			"projectType": "Web",
 			"packsNuGetPackages": false,
-			"treatWarningsAsErrors": true,
+			"publicSeverity": "Warning",
 			"packageJson": {
 				"name": "@contoso/core",
 				"version": "1.2.3",
@@ -914,29 +983,15 @@
 					"test": "node --test",
 					"lint": "oxlint",
 					"format:check": "oxfmt --check"
-				}
+				},
+				"private": false
 			},
 			"expected": {
-				"succeeded": false,
-				"exitCode": 1,
+				"succeeded": true,
+				"exitCode": 0,
 				"profile": "WebPackage",
 				"errors": [],
 				"warnings": ["PKG008"]
-			}
-		},
-		{
-			"name": "unreadable-file-fails",
-			"why": "A file that cannot be read at all is reported as PKG000, in the same shape as any finding.",
-			"profile": "Auto",
-			"projectType": "DotNet",
-			"packsNuGetPackages": false,
-			"packageJson": [],
-			"expected": {
-				"succeeded": false,
-				"exitCode": 1,
-				"profile": "Auto",
-				"errors": ["PKG000"],
-				"warnings": []
 			}
 		}
 	]

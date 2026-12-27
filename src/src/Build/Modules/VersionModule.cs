@@ -1,6 +1,3 @@
-using ModularPipelines.Attributes;
-using ModularPipelines.Context;
-using ModularPipelines.Modules;
 using Purview.Build.Release;
 using Purview.Build.Version;
 using System.Diagnostics.CodeAnalysis;
@@ -12,13 +9,13 @@ namespace Purview.Build.Modules;
 /// recomputing it.
 /// </summary>
 [ModuleCategory("Build")]
-[DependsOn<CleanArtifactsModule>]
+[DependsOn<CleanArtifactsModule>(Optional = true)]
 public sealed class VersionModule(
 	IOptions<VersionSettings> versionSettings,
 	IOptions<ReleaseSettings> releaseSettings
 ) : Module<ReleaseUnitSet>
 {
-	protected override async Task<ReleaseUnitSet?> ExecuteAsync(
+	protected override async Task<ReleaseUnitSet> ExecuteAsync(
 		[NotNull] IModuleContext context,
 		CancellationToken cancellationToken
 	)

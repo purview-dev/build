@@ -1,6 +1,7 @@
 using Purview.Build.Configuration;
 using Purview.Build.PackageJson;
 using Purview.Build.Release;
+using Purview.Build.Skills;
 
 var commandLine = ToolCommandLine.Parse(args);
 
@@ -22,6 +23,9 @@ try
 		CLIConsole.WriteLine(ToolInfo.BuildHelpText(startup.Resolution));
 		return 0;
 	}
+
+	if (commandLine.Command == ToolCommand.Skills)
+		return await SkillsCommand.RunAsync(commandLine, startup, CancellationToken.None);
 
 	if (commandLine.Command == ToolCommand.ReleaseExplain)
 	{
@@ -76,7 +80,7 @@ try
 	foreach (var failure in failures)
 	{
 		CLIConsole.WriteLine();
-		CLIConsole.WriteLine(FailureReport.Format(failure.ModuleName, failure.ExceptionOrDefault!));
+		CLIConsole.WriteLine(FailureReport.Format(failure.Name, failure.ExceptionOrDefault!));
 	}
 
 	return 1;

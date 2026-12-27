@@ -45,6 +45,8 @@ Because configuration is composed before any module (and therefore any pipeline 
 
 The pipeline's third-party ASCII logo is disabled (`PipelineOptions.PrintLogo = false`), so a run's output starts with the tool's own version line.
 
+Run diagnostics come from Modular Pipelines V4: CI writes `artifacts/run-report.json` (the GitHub integration also appends the dependency graph and summary to `GITHUB_STEP_SUMMARY`), and local runs retain bounded history under `.modularpipelines/run-history/` for duration deltas. Both are keyed to the stable `purview-build` pipeline identity, and the report includes masked per-module output excerpts so a failed CI run can be diagnosed from the JSON artifact without the full log. The repository ignores its local history directory; consumers should ignore it too if they run the tool locally.
+
 ## Module ordering
 
 The pipeline is registered in `BuildPipeline.cs` (`Program.cs` is the CLI boundary: informational options, the version banner, configuration binding, and failure reporting) in this order, with explicit `[DependsOn]` edges defining the graph:
@@ -68,7 +70,7 @@ Explicit `[DependsOn]` edges:
 - `LintModule` depends on `RestoreModule` (Web lint needs the dependencies installed by `bun install`; dotnet lint is unaffected beyond running after restore). **Nothing depends on `LintModule`** — it is a gate, not an input.
 - `RunTestsModule` depends on `BuildModule`.
 - `ReportEligibilityModule` depends on `VersionModule`. Nothing depends on it; it only reports.
-- `ValidatePackageJsonModule` depends on `VersionModule` and is skipped unless `PackageJson:Enabled` is true. Nothing depends on it either: like `LintModule` it is a gate, so enabling it can never reorder pack or publish. The same check is reachable as the standalone `package-validate` command, which builds no pipeline at all.
+- `ValidatePackageJsonModule` depends on `VersionModule` and is enabled by default when a root `package.json` exists (skipped when `PackageJson:Enabled` is false or the file is absent). Nothing depends on it either: like `LintModule` it is a gate, so enabling it can never reorder pack or publish. The same check is reachable as the standalone `package-validate` command, which builds no pipeline at all.
 - `PackModule` depends on `RunTestsModule` and `VersionModule`.
 - `ValidatePackModule` depends on `PackModule`.
 - `PublishNuGetModule` depends on `PackModule`, `ValidatePackModule`, and `RunTestsModule`.
@@ -89,6 +91,8 @@ Command-line overrides use configuration syntax, for example:
 ```shell
 dotnet purview-build --Build:TestPatterns=*IntegrationTests.csproj --Build:RunPack=false
 ```
+
+The Modular Pipelines v4 planning and selection switches (`--dry-run`, `--list-modules`, `--validate`, `--module`, `--skip-module`, category/tag filters, `--graph`, `--no-cache`, `--rerun-failed`) are parsed before settings binding and can be combined with those overrides. The JSON configuration files are inserted below the environment and the pipeline's parsed host arguments, preserving the documented precedence while keeping the planning switches out of the configuration binder.
 
 ## Project, testing, and release support
 

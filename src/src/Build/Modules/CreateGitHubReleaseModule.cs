@@ -1,44 +1,43 @@
-using ModularPipelines.Attributes;
-using ModularPipelines.Configuration;
 using ModularPipelines.Context;
-using ModularPipelines.GitHub.Extensions;
-using ModularPipelines.Models;
-using ModularPipelines.Modules;
 using Purview.Build.Release;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Purview.Build.Modules;
 
 [ModuleCategory("Release")]
-[DependsOn<PublishNuGetModule>]
-[DependsOn<PublishGitHubPackagesModule>]
-[DependsOn<ValidatePackModule>]
+[DependsOn<PublishNuGetModule>(Optional = true)]
+[DependsOn<PublishGitHubPackagesModule>(Optional = true)]
+[DependsOn<ValidatePackModule>(Optional = true)]
 [DependsOn<VersionModule>]
 public sealed class CreateGitHubReleaseModule(
 	IOptions<ReleaseSettings> releaseSettings,
-	IOptions<BuildSettings> buildSettings
+	IOptions<BuildSettings> buildSettings,
+	IOptions<GitHubSettings> githubSettings
 // Octokit.Release is qualified throughout: Purview.Build.Release is a namespace in this
 // assembly, so the unqualified name is ambiguous here.
 ) : Module<Octokit.Release[]>
 {
-	protected override ModuleConfiguration Configure() =>
-		ModuleConfiguration
-			.Create()
-			.WithSkipWhen(_ =>
-				!releaseSettings.Value.ShouldCreateGitHubRelease()
-					? SkipDecision.Skip(
-						"GitHub release creation is disabled. Set Release__Mode=NuGet (or GitHubRelease), or Release__GitHubRelease=true, to create a GitHub release."
-					)
-					: SkipDecision.DoNotSkip
+	protected override void Configure([NotNull] ModuleConfigurationBuilder module)
+	{
+		var skipDecision = !releaseSettings.Value.ShouldCreateGitHubRelease()
+			? SkipDecision.Skip(
+				"GitHub release creation is disabled. Set Release__Mode=NuGet (or GitHubRelease), or Release__GitHubRelease=true, to create a GitHub release."
 			)
-			.Build();
+			: SkipDecision.DoNotSkip;
 
-	protected override async Task<Octokit.Release[]?> ExecuteAsync(
+		module.WithSkipWhen(_ => skipDecision);
+	}
+
+	protected override async Task<Octokit.Release[]> ExecuteAsync(
 		[NotNull] IModuleContext context,
 		CancellationToken cancellationToken
 	)
 	{
 		ModuleProgress.Starting(context, nameof(CreateGitHubReleaseModule));
+
+		var token = githubSettings.Value.GetGitHubToken();
+		if (!string.IsNullOrWhiteSpace(token))
+			context.Security.Secrets.AddSecret(token);
 
 		var versionResult = await context.GetModule<VersionModule>();
 		var units =
@@ -61,7 +60,7 @@ public sealed class CreateGitHubReleaseModule(
 			return [];
 		}
 
-		var repositoryIdString = context.GitHub().EnvironmentVariables.RepositoryId;
+		var repositoryIdString = context.Tools.GitHub.EnvironmentVariables.RepositoryId;
 		if (!long.TryParse(repositoryIdString, out var repositoryId))
 		{
 			throw new InvalidOperationException(
@@ -99,7 +98,7 @@ public sealed class CreateGitHubReleaseModule(
 		var uploadArtifacts = releaseSettings.Value.UploadArtifacts;
 
 		var release = await context
-			.GitHub()
+			.Tools.GitHub
 			.Client.Repository.Release.Create(
 				repositoryId,
 				new NewRelease(unit.Tag)
@@ -125,7 +124,7 @@ public sealed class CreateGitHubReleaseModule(
 			// Publishing is the last step, so a release is never observable without
 			// its artifacts.
 			release = await context
-				.GitHub()
+				.Tools.GitHub
 				.Client.Repository.Release.Edit(
 					repositoryId,
 					release.Id,
@@ -154,7 +153,7 @@ public sealed class CreateGitHubReleaseModule(
 		{
 			await using var stream = File.OpenRead(file);
 			await context
-				.GitHub()
+				.Tools.GitHub
 				.Client.Repository.Release.UploadAsset(
 					release,
 					new ReleaseAssetUpload

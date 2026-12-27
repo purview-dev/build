@@ -21,6 +21,19 @@ public class ToolCLITests
 		await Assert.That(ToolInfo.HelpText).Contains("PURVIEW_BUILD_STACKTRACE");
 		await Assert.That(ToolInfo.HelpText).Contains("release-explain");
 		await Assert.That(ToolInfo.HelpText).Contains("package-validate");
+		await Assert.That(ToolInfo.HelpText).Contains("--dry-run");
+		await Assert.That(ToolInfo.HelpText).Contains("--list-modules");
+	}
+
+	[Test]
+	public async Task ToolCommandLine_GivenPipelinePlanningOptions_KeepsThemForThePipeline()
+	{
+		var commandLine = ToolCommandLine.Parse(["--dry-run", "--module", "BuildModule", "--Build:RunPack=false"]);
+
+		await Assert.That(commandLine.Command).IsEqualTo(ToolCommand.RunPipeline);
+		await Assert
+			.That(commandLine.PipelineArguments)
+			.IsEquivalentTo(["--dry-run", "--module", "BuildModule", "--Build:RunPack=false"]);
 	}
 
 	[Test]

@@ -1,8 +1,4 @@
-using ModularPipelines.Attributes;
 using ModularPipelines.Context;
-using ModularPipelines.DotNet.Extensions;
-using ModularPipelines.Models;
-using ModularPipelines.Modules;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Purview.Build.Modules;
@@ -11,7 +7,7 @@ namespace Purview.Build.Modules;
 [DependsOn<RestoreModule>]
 public sealed class BuildModule(IOptions<BuildSettings> settings) : Module<CommandResult>
 {
-	protected override async Task<CommandResult?> ExecuteAsync(
+	protected override async Task<CommandResult> ExecuteAsync(
 		[NotNull] IModuleContext context,
 		CancellationToken cancellationToken
 	)
@@ -30,7 +26,7 @@ public sealed class BuildModule(IOptions<BuildSettings> settings) : Module<Comma
 				&& WebScripts.HasScript(repositoryRoot, "data:sync")
 			)
 			{
-				var syncResult = await context.Shell.Command.ExecuteCommandLineTool(
+				var syncResult = await context.Shell.RunAsync(
 					BunCLIOptions.Create("run", "data:sync"),
 					new() { WorkingDirectory = repositoryRoot },
 					cancellationToken: cancellationToken
@@ -39,7 +35,7 @@ public sealed class BuildModule(IOptions<BuildSettings> settings) : Module<Comma
 					return syncResult;
 			}
 
-			return await context.Shell.Command.ExecuteCommandLineTool(
+			return await context.Shell.RunAsync(
 				BunCLIOptions.FromCommand(settings.Value.WebBuildCommand),
 				new() { WorkingDirectory = repositoryRoot },
 				cancellationToken: cancellationToken
@@ -47,8 +43,8 @@ public sealed class BuildModule(IOptions<BuildSettings> settings) : Module<Comma
 		}
 
 		return await context
-			.DotNet()
-			.Build(
+			.Tools.DotNet
+			.BuildAsync(
 				new()
 				{
 					ProjectSolution = settings.Value.Solution,

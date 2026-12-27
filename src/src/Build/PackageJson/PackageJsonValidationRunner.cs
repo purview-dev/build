@@ -6,6 +6,8 @@ namespace Purview.Build.PackageJson;
 /// </summary>
 static class PackageJsonValidationRunner
 {
+	public const string FileName = "package.json";
+
 	/// <summary>
 	/// Runs the validation against the repository root <c>package.json</c>, reading the settings the
 	/// caller resolved.
@@ -31,7 +33,7 @@ static class PackageJsonValidationRunner
 		ArgumentNullException.ThrowIfNull(version);
 		ArgumentNullException.ThrowIfNull(repositoryRoot);
 
-		var path = Path.Combine(repositoryRoot, "package.json");
+		var path = Path.Combine(repositoryRoot, FileName);
 
 		if (!PackageJsonDocument.TryLoad(path, out var document, out var error))
 			return PackageJsonValidationReport.Unreadable(path, error!);

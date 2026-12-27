@@ -1,28 +1,20 @@
-using ModularPipelines.Attributes;
-using ModularPipelines.Configuration;
 using ModularPipelines.Context;
-using ModularPipelines.DotNet.Extensions;
-using ModularPipelines.Models;
-using ModularPipelines.Modules;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Purview.Build.Modules;
 
 [ModuleCategory("Build")]
 [DependsOn<RestoreModule>]
-public sealed class LintModule(IOptions<BuildSettings> settings) : Module<CommandResult>
+public sealed class LintModule(IOptions<BuildSettings> settings) : Module<CommandResult?>
 {
-	protected override ModuleConfiguration Configure() =>
-		ModuleConfiguration
-			.Create()
-			.WithSkipWhen(_ =>
-				settings.Value.RunLint
-					? SkipDecision.DoNotSkip
-					: SkipDecision.Skip(
-						"Linting is disabled. Set Build__RunLint=true to enable it."
-					)
-			)
-			.Build();
+	protected override void Configure([NotNull] ModuleConfigurationBuilder module)
+	{
+		var skipDecision = settings.Value.RunLint
+			? SkipDecision.DoNotSkip
+			: SkipDecision.Skip("Linting is disabled. Set Build__RunLint=true to enable it.");
+
+		module.WithSkipWhen(_ => skipDecision);
+	}
 
 	protected override async Task<CommandResult?> ExecuteAsync(
 		[NotNull] IModuleContext context,
@@ -47,11 +39,11 @@ public sealed class LintModule(IOptions<BuildSettings> settings) : Module<Comman
 				cancellationToken
 			);
 
-		var dotnet = context.DotNet();
+		var dotnet = context.Tools.DotNet;
 
 		const int maxAttempts = 3;
 		Task<CommandResult> Restore() =>
-			dotnet.Tool.Restore(
+			dotnet.Tool.RestoreAsync(
 				new()
 				{
 					Interactive = false,
@@ -69,7 +61,7 @@ public sealed class LintModule(IOptions<BuildSettings> settings) : Module<Comman
 		);
 
 		// Restore worked, now run the linter
-		return await context.Shell.Command.ExecuteCommandLineTool(
+		return await context.Shell.RunAsync(
 			DotNetCLIOptions.Create("tool", "run", "csharpier", "check", repositoryRoot),
 			new() { WorkingDirectory = repositoryRoot },
 			cancellationToken: cancellationToken
@@ -89,7 +81,7 @@ public sealed class LintModule(IOptions<BuildSettings> settings) : Module<Comman
 
 		context.Logger.LogInformation("Running CSharpier from {Path}.", path);
 
-		return await context.Shell.Command.ExecuteCommandLineTool(
+		return await context.Shell.RunAsync(
 			DotNetCLIOptions.Create(path, "check", repositoryRoot),
 			new() { WorkingDirectory = repositoryRoot },
 			cancellationToken: cancellationToken
@@ -121,7 +113,7 @@ public sealed class LintModule(IOptions<BuildSettings> settings) : Module<Comman
 				return null;
 			}
 
-			var result = await context.Shell.Command.ExecuteCommandLineTool(
+			var result = await context.Shell.RunAsync(
 				BunCLIOptions.FromCommand(command),
 				new() { WorkingDirectory = repositoryRoot },
 				cancellationToken: cancellationToken

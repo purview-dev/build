@@ -1,8 +1,3 @@
-using ModularPipelines.Attributes;
-using ModularPipelines.Configuration;
-using ModularPipelines.Context;
-using ModularPipelines.Models;
-using ModularPipelines.Modules;
 using NuGet.Packaging;
 using NuGet.Versioning;
 using System.Diagnostics.CodeAnalysis;
@@ -10,26 +5,26 @@ using System.Diagnostics.CodeAnalysis;
 namespace Purview.Build.Modules;
 
 [ModuleCategory("Build")]
-[DependsOn<PackModule>]
+[DependsOn<PackModule>(Optional = true)]
 public sealed class ValidatePackModule(
 	IOptions<BuildSettings> buildSettings,
 	IOptions<PackValidationSettings> packValidationSettings
 ) : Module<PackValidationResult[]>
 {
-	protected override ModuleConfiguration Configure() =>
-		ModuleConfiguration
-			.Create()
-			.WithSkipWhen(_ =>
-				!buildSettings.Value.ValidatePack
-				|| buildSettings.Value.ProjectType == ProjectType.Web
-					? SkipDecision.Skip(
-						"Pack validation is disabled or not applicable (Web projects do not produce .nupkg files). Set Build__ValidatePack=true and ProjectType=DotNet to enable it."
-					)
-					: SkipDecision.DoNotSkip
-			)
-			.Build();
+	protected override void Configure([NotNull] ModuleConfigurationBuilder module)
+	{
+		var skipDecision =
+			!buildSettings.Value.ValidatePack
+			|| buildSettings.Value.ProjectType == ProjectType.Web
+				? SkipDecision.Skip(
+					"Pack validation is disabled or not applicable (Web projects do not produce .nupkg files). Set Build__ValidatePack=true and ProjectType=DotNet to enable it."
+				)
+				: SkipDecision.DoNotSkip;
 
-	protected override async Task<PackValidationResult[]?> ExecuteAsync(
+		module.WithSkipWhen(_ => skipDecision);
+	}
+
+	protected override async Task<PackValidationResult[]> ExecuteAsync(
 		[NotNull] IModuleContext context,
 		CancellationToken cancellationToken
 	)

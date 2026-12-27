@@ -666,6 +666,9 @@ BenchmarkDotNet.Artifacts/
 # Throwaway repositories created by the release/config scenario matrices
 .scenario-runs/
 
+# ModularPipelines run history written by local pipeline runs.
+.modularpipelines/run-history/
+
 !src/src/Build/Release
 
 # The shared tool project itself is named Build. The generic [Bb]uild/ pattern above otherwise

@@ -31,10 +31,14 @@ static class ToolInfo
 		$$"""
 		{{VersionLine}} - shared build, test, pack, and release pipeline.
 
+		The installed command is 'purview-build' (the NuGet package ID is 'Purview.Build', which is
+		the 'purview.build' key in .config/dotnet-tools.json).
+
 		Usage:
-		  purview-build [configuration overrides]
+		  purview-build [pipeline options] [configuration overrides]
 		  purview-build release-explain [--format=json]
 		  purview-build package-validate [--format=json]
+		  purview-build skills [list|install|uninstall|update|check] [projects] [options]
 
 		Commands:
 		  release-explain  Explain the release decision and exit, without running any module.
@@ -44,6 +48,20 @@ static class ToolInfo
 		                   web application), and exit: 0 when it passes, 1 when it does not.
 		                   --format=json emits a report for a workflow or jq. Needs no
 		                   configuration; PackageJson:Enabled only adds it to the pipeline.
+		  skills           Manage Agent Skills from the purview.dev catalogue (/skills.json).
+		                   list (default) lists every skill project and its local install state.
+		                   install [project...] installs selected purview.dev projects (interactive
+		                   multi-select when no project is named; --all selects every incomplete one).
+		                   uninstall [project...] removes selected installed projects (interactive
+		                   when no project is named; --all removes every installed project).
+		                   update updates every installed skill from every source and discovers new
+		                   or missing skills from tracked sources (--dry-run only checks).
+		                   check reports missing skills, available updates and local changes without
+		                   mutating anything. --format=json (or --json) emits the report on every
+		                   subcommand.
+		                   Options: --catalogue <url|path> (default https://purview.dev/skills.json),
+		                   --skills-command <command>, --runner <npx|bunx|bun|pnpm|yarn|deno>,
+		                   --dry-run, --all, --verbose.
 
 		Options:
 		  -v, --version        Print the {{Name}} version and exit.
@@ -52,6 +70,24 @@ static class ToolInfo
 		                       directory; a directory resolves to purview-build.json inside it.
 		                       Skips probing entirely. A path that does not exist is an error.
 		      --user-config    Also read machine-local user configuration (local runs only).
+
+		Pipeline options (Modular Pipelines v4):
+		  --list-modules       List registered modules, categories, and dependencies.
+		  --validate           Validate the pipeline and exit without running modules.
+		  --dry-run            Print the dependency-ordered plan without running modules.
+		  --module <name>      Run a module and its transitive dependencies (repeatable).
+		  --skip-module <name> Exclude a module (repeatable).
+		  --categories <name>  Run only modules in the named categories.
+		  --ignore-categories <name>
+		                       Exclude modules in the named categories.
+		  --tags <name>        Run only modules matching a tag.
+		  --ignore-tags <name> Exclude modules matching a tag.
+		  --graph <format> [path]
+		                       Export the dependency graph (mermaid, dot, or json) and exit.
+		  --graph-path <path>  Set the graph output path (requires --graph).
+		  --no-cache           Disable module cache reads and writes for this run.
+		  --rerun-failed       Rerun failed modules and their dependents.
+		  --                   Pass the remaining arguments to host configuration unchanged.
 
 		Configuration precedence: command line > environment variables > purview-build.json
 		  > user config (opt-in, local only) > defaults.
@@ -71,9 +107,9 @@ static class ToolInfo
 		the configuration file itself was found.
 
 		Modules run in dependency order: CleanArtifacts, Version, ReportEligibility, ValidatePackageJson,
-		Restore, Build, Lint, RunTests, Pack, ValidatePack, PublishNuGet, PublishLocalNuGet,
-		CreateGitHubRelease. Each logs a line when it starts and when it finishes; a failing run reports
-		the failed module's error and exits 1.
+		Restore, Build, Lint, RunTests, Pack, ValidatePack, PublishNuGet, PublishGitHubPackages,
+		PublishLocalNuGet, CreateGitHubRelease. Each logs a line when it starts and when it finishes; a
+		failing run reports the failed module's error and exits 1.
 
 		Required dependencies of the configured capabilities (Build:Solution, Build:CSharpierPath,
 		PublishLocalNuGet:LocalFeedPath, NuGet credentials, GitHub token and repository id) are checked
