@@ -5,16 +5,31 @@ version lives. This check holds that file to the content a best-in-class package
 kind is expected to declare — a name, a version, a description, a licence, and the details a
 consumer, a registry and a maintainer need.
 
-It is **opt-in in the pipeline and always available as a command**:
+It is **enabled in the pipeline by default whenever the repository has a root `package.json`**, and
+always available as a command:
 
 | Invocation | Behaviour |
 | --- | --- |
 | `purview-build package-validate` | Runs the check on its own, runs no module, and exits `0` when it passes, `1` when it does not. Needs no configuration. |
 | `purview-build package-validate --format=json` | The same check, as the JSON contract below, for `jq` or a workflow step. |
-| `PackageJson:Enabled=true` | Adds `ValidatePackageJsonModule` to the pipeline, so a failing file fails the build. |
+| `ValidatePackageJsonModule` | Runs in every default pipeline run that has a root `package.json`; set `PackageJson:Enabled=false` to opt out. A missing file skips the module. |
 
 Because it reads one file, it is the cheapest gate to add to a PR: it needs no build, no restore and
 no network.
+
+## Visibility severity
+
+A private file warns by default and a public file errors by default:
+
+| File | Default severity | Key |
+| --- | --- | --- |
+| `"private": true` | `Warning` | `PackageJson:PrivateSeverity` |
+| public (`"private"` absent or `false`) | `Error` | `PackageJson:PublicSeverity` |
+
+Every finding is normalised to that severity (`Warning` or `Error`), so a private package's
+findings do not fail a build and a public package's findings do. Set `PrivateSeverity: Error` to
+gate private files too, or `PublicSeverity: Warning` to report public findings without failing.
+`TreatWarningsAsErrors=true` still escalates any warning to a failing result.
 
 ## The profile decides which rules apply
 
@@ -36,8 +51,9 @@ exists once a profile is declared.
 
 ## Rules
 
-Rule IDs are permanent: never renumbered, never repurposed. Severity depends on the profile, which is
-the whole point — the same defect is fatal for a published package and advisory for a private one.
+Rule IDs are permanent: never renumbered, never repurposed. The profile determines which rules
+apply and the rule's native finding; the visibility severity above then normalises every finding to
+`Warning` (private) or `Error` (public).
 
 | Rule | Checks | Severity |
 | --- | --- | --- |
@@ -90,10 +106,12 @@ whether or not it applied — so a skipped rule is visibly skipped rather than m
 
 | Key | Effect |
 | --- | --- |
-| `PackageJson:Enabled` | Adds the step to the pipeline. Off by default |
+| `PackageJson:Enabled` | Runs the step in the pipeline; on by default and skips when no `package.json` exists. Set `false` to opt out |
 | `PackageJson:Profile` | `Auto` (default), `DotNetNuGet`, `DotNetSolution`, `WebPackage`, `WebApp` |
 | `PackageJson:DisabledRules` | Rule IDs to skip, e.g. `["PKG008"]`. Unknown IDs are ignored |
 | `PackageJson:AdditionalRequiredFields` | Extra top-level fields the repository requires, e.g. `["funding"]` |
+| `PackageJson:PrivateSeverity` | Severity for a private file's findings: `Warning` (default) or `Error` |
+| `PackageJson:PublicSeverity` | Severity for a public file's findings: `Error` (default) or `Warning` |
 | `PackageJson:TreatWarningsAsErrors` | Makes a warning fail the run, once the file is clean |
 
 A repository that has decided a rule does not apply should disable it by ID and say why, rather than

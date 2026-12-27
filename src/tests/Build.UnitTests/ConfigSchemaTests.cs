@@ -58,6 +58,16 @@ public class ConfigSchemaTests
 		await Assert
 			.That(Property(schema, "PackValidation", "RequireDeterministic")["default"]!.GetValue<bool>())
 			.IsFalse();
+		await Assert
+			.That(Property(schema, "PackageJson", "Enabled")["default"]!.GetValue<bool>())
+			.IsTrue()
+			.Because("package.json validation runs by default whenever the repository has the file.");
+		await Assert
+			.That(Property(schema, "PackageJson", "PrivateSeverity")["default"]!.GetValue<string>())
+			.IsEqualTo("Warning");
+		await Assert
+			.That(Property(schema, "PackageJson", "PublicSeverity")["default"]!.GetValue<string>())
+			.IsEqualTo("Error");
 	}
 
 	[Test]

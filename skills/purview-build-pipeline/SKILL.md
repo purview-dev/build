@@ -27,6 +27,16 @@ depends on any of them, so none feeds `Pack`.
 Every module logs a line when it starts (`Running BuildModule...`) before its command output, so a
 long run still reports progress in CI logs where the live progress display is disabled.
 
+On CI, Modular Pipelines V4 writes `artifacts/run-report.json` and appends the dependency graph and
+run summary to the GitHub job step summary. Local runs retain bounded history under
+`.modularpipelines/run-history/` for duration deltas. Reports include masked per-module output
+excerpts under the stable `purview-build` pipeline identity.
+
+The v4 pipeline planning switches are exposed on the tool CLI: `--list-modules`, `--validate`,
+`--dry-run`, `--module`/`--skip-module`, category and tag filters, `--graph`/`--graph-path`,
+`--no-cache`, and `--rerun-failed`. They run before modules execute and combine with configuration
+overrides.
+
 ## CleanArtifacts
 
 Deletes `Build:ArtifactsFolder` when it exists and recreates it empty, **before any other module
@@ -76,20 +86,21 @@ simulated context, the report says so.
 
 ## ValidatePackageJson
 
-Category `Build`. Depends on `Version` — the version it resolved is the version the file must declare.
-*Skipped unless* `PackageJson:Enabled` is true: the check is opt-in, because a root `package.json`
-already exists in every repository.
+Category `Build`. Depends on `Version` - the version it resolved is the version the file must declare.
+Enabled by default: skipped only when `PackageJson:Enabled=false` or the repository has no root
+`package.json`.
 
 Validates that file against the rules for the repository's **profile**, logs every rule's outcome in
-ID order (`pass`/`warning`/`fail`/`skipped`), and **fails the run on any error-level finding** —
+ID order (`pass`/`warning`/`fail`/`skipped`), and **fails the run on any error-level finding** -
 unlike `ReportEligibility`, this one is a gate.
 
-The profile is derived from `Build:ProjectType`, `Build:RunPack` and the file's own `private` flag:
-`DotNetNuGet`, `DotNetSolution`, `WebPackage` or `WebApp`. `PackageJson:Profile` overrides it, which
-is the only way to catch a `private` flag that contradicts the repository — Auto derives the profile
-*from* that flag. Severity is profile-dependent: a missing `license` fails a published package, and a
-four-part version fails a `WebPackage` (npm requires SemVer 2.0) while merely warning elsewhere
-(`Version:Strictness=NuGet` accepts it).
+A private file (`"private": true`) reports findings as **warnings** by default; a public file reports
+them as **errors** by default. Both are configurable through `PackageJson:PrivateSeverity` and
+`PackageJson:PublicSeverity` (`Warning`/`Error`), and `PackageJson:TreatWarningsAsErrors` escalates a
+private warning to a failure. The profile is derived from `Build:ProjectType`, `Build:RunPack` and
+the file's own `private` flag: `DotNetNuGet`, `DotNetSolution`, `WebPackage` or `WebApp`.
+`PackageJson:Profile` overrides it, which is the only way to catch a `private` flag that contradicts
+the repository - Auto derives the profile *from* that flag.
 
 The same validation is reachable without the pipeline as `purview-build package-validate`, which
 builds no graph at all and exits 0/1. The `purview-build-package-json` skill has the rules.

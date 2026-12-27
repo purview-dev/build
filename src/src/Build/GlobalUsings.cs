@@ -3,7 +3,6 @@ global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.Options;
 global using ModularPipelines;
-global using ModularPipelines.Extensions;
 global using Octokit;
 global using Octokit.Internal;
 global using Purview.Build.Helpers;

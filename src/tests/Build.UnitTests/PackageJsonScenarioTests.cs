@@ -121,6 +121,8 @@ public class PackageJsonScenarioTests
 				Profile = Enum.Parse<PackageJsonProfile>(scenario.Profile, ignoreCase: true),
 				DisabledRules = [.. scenario.DisabledRules],
 				AdditionalRequiredFields = [.. scenario.AdditionalRequiredFields],
+				PrivateSeverity = ParseSeverity(scenario.PrivateSeverity, PackageJsonSeverity.Warning),
+				PublicSeverity = ParseSeverity(scenario.PublicSeverity, PackageJsonSeverity.Error),
 				TreatWarningsAsErrors = scenario.TreatWarningsAsErrors,
 			};
 
@@ -131,6 +133,9 @@ public class PackageJsonScenarioTests
 			Directory.Delete(directory, recursive: true);
 		}
 	}
+
+	static PackageJsonSeverity ParseSeverity(string? value, PackageJsonSeverity fallback) =>
+		value is null ? fallback : Enum.Parse<PackageJsonSeverity>(value, ignoreCase: true);
 
 	static IReadOnlyList<string> RuleIds(PackageJsonValidationReport report, string outcome) =>
 		[.. report.Results.Where(result => result.Outcome == outcome).Select(result => result.RuleId)];

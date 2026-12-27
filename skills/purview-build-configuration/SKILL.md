@@ -130,14 +130,16 @@ by the `purview-build-release-eligibility` skill.
 
 ## `PackageJson`
 
-Opt-in validation of the repository-root `package.json`, and the settings that tune it.
+Validation of the repository-root `package.json`, and the settings that tune it.
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `Enabled` | `false` | adds `ValidatePackageJsonModule` to the pipeline. The `package-validate` command works regardless |
-| `Profile` | `Auto` | `Auto` derives it from `Build:ProjectType`, `Build:RunPack` and the file's own `private` flag. `DotNetNuGet`, `DotNetSolution`, `WebPackage` and `WebApp` declare it instead — the only way to catch a `private` flag that contradicts the repository |
+| `Enabled` | `true` | runs `ValidatePackageJsonModule` when a root `package.json` exists. The `package-validate` command works regardless |
+| `Profile` | `Auto` | `Auto` derives it from `Build:ProjectType`, `Build:RunPack` and the file's own `private` flag. `DotNetNuGet`, `DotNetSolution`, `WebPackage` and `WebApp` declare it instead - the only way to catch a `private` flag that contradicts the repository |
 | `DisabledRules` | `[]` | `PKG0nn` IDs to skip, e.g. `["PKG008"]`. Unknown IDs are ignored |
 | `AdditionalRequiredFields` | `[]` | extra top-level fields this repository requires, e.g. `["funding"]`; a missing one fails `PKG014` |
+| `PrivateSeverity` | `Warning` | severity for findings on a private file |
+| `PublicSeverity` | `Error` | severity for findings on a public file |
 | `TreatWarningsAsErrors` | `false` | fail the run on a warning, once the file is clean |
 
 The `purview-build-package-json` skill has the rules, the profiles, and the JSON contract.

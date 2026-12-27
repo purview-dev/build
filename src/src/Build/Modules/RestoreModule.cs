@@ -1,18 +1,14 @@
-using ModularPipelines.Attributes;
 using ModularPipelines.Context;
-using ModularPipelines.DotNet.Extensions;
 using ModularPipelines.DotNet.Options;
-using ModularPipelines.Models;
-using ModularPipelines.Modules;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Purview.Build.Modules;
 
 [ModuleCategory("Build")]
-[DependsOn<CleanArtifactsModule>]
+[DependsOn<CleanArtifactsModule>(Optional = true)]
 public sealed class RestoreModule(IOptions<BuildSettings> settings) : Module<CommandResult>
 {
-	protected override async Task<CommandResult?> ExecuteAsync(
+	protected override async Task<CommandResult> ExecuteAsync(
 		[NotNull] IModuleContext context,
 		CancellationToken cancellationToken
 	)
@@ -22,7 +18,7 @@ public sealed class RestoreModule(IOptions<BuildSettings> settings) : Module<Com
 		if (settings.Value.ProjectType == ProjectType.Web)
 		{
 			return await context
-				.Shell.Command.ExecuteCommandLineTool(
+				.Shell.RunAsync(
 					BunCLIOptions.FromCommand(settings.Value.WebInstallCommand),
 					cancellationToken: cancellationToken
 				);
@@ -30,8 +26,8 @@ public sealed class RestoreModule(IOptions<BuildSettings> settings) : Module<Com
 
 		// For non-web projects, perform a .NET restore
 		return await context
-			.DotNet()
-			.Restore(
+			.Tools.DotNet
+			.RestoreAsync(
 				new DotNetRestoreOptions { ProjectSolution = settings.Value.Solution },
 				cancellationToken: cancellationToken
 			);

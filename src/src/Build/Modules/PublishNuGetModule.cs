@@ -1,37 +1,32 @@
-using ModularPipelines.Attributes;
-using ModularPipelines.Configuration;
 using ModularPipelines.Context;
-using ModularPipelines.DotNet.Extensions;
-using ModularPipelines.Models;
-using ModularPipelines.Modules;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Purview.Build.Modules;
 
 [ModuleCategory("Release")]
-[DependsOn<PackModule>]
-[DependsOn<ValidatePackModule>]
-[DependsOn<RunTestsModule>]
+[DependsOn<PackModule>(Optional = true)]
+[DependsOn<ValidatePackModule>(Optional = true)]
+[DependsOn<RunTestsModule>(Optional = true)]
 public sealed class PublishNuGetModule(
 	IOptions<BuildSettings> buildSettings,
 	IOptions<NuGetSettings> nugetSettings,
 	IOptions<ReleaseSettings> releaseSettings
 ) : Module<CommandResult[]>
 {
-	protected override ModuleConfiguration Configure() =>
-		ModuleConfiguration
-			.Create()
-			.WithSkipWhen(_ =>
-				buildSettings.Value.ProjectType == ProjectType.Web
-				|| !releaseSettings.Value.ShouldPublish()
-					? SkipDecision.Skip(
-						"NuGet publishing is disabled. Set Release__Mode=NuGet (or Release__Publish=true) to publish packages."
-					)
-					: SkipDecision.DoNotSkip
-			)
-			.Build();
+	protected override void Configure([NotNull] ModuleConfigurationBuilder module)
+	{
+		var skipDecision =
+			buildSettings.Value.ProjectType == ProjectType.Web
+			|| !releaseSettings.Value.ShouldPublish()
+				? SkipDecision.Skip(
+					"NuGet publishing is disabled. Set Release__Mode=NuGet (or Release__Publish=true) to publish packages."
+				)
+				: SkipDecision.DoNotSkip;
 
-	protected override async Task<CommandResult[]?> ExecuteAsync(
+		module.WithSkipWhen(_ => skipDecision);
+	}
+
+	protected override async Task<CommandResult[]> ExecuteAsync(
 		[NotNull] IModuleContext context,
 		CancellationToken cancellationToken
 	)
@@ -72,13 +67,15 @@ public sealed class PublishNuGetModule(
 			);
 		}
 
+		if (!string.IsNullOrWhiteSpace(apiKey))
+			context.Security.Secrets.AddSecret(apiKey);
+
 		var tasks = packages.Select(package =>
 			context
-				.DotNet()
-				.Nuget.Push(
-					new()
+				.Tools.DotNet
+				.NuGet.PushAsync(
+					new([package])
 					{
-						Path = package,
 						Source = feedUrl,
 						ApiKey = apiKey,
 						SkipDuplicate = true,

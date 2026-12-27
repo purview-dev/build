@@ -43,9 +43,9 @@ Every failure path inside it is a warning. A misconfigured policy or an unreadab
 
 ## ValidatePackageJsonModule
 
-Category `Build`. Depends on `VersionModule`. Skip condition: skipped unless `PackageJson:Enabled` is true — the check is opt-in, because the file already exists in every repository.
+Category `Build`. Depends on `VersionModule`. Enabled by default: skipped only when `PackageJson:Enabled` is false or the repository root has no `package.json`.
 
-Validates the repository root `package.json` against the rules for the repository's profile (`.NET` with or without NuGet packages, published npm package, or web application), logs every rule's outcome in ID order, and fails the run when any rule reports an error. `PackageJson:Profile` overrides the derived profile; `PackageJson:DisabledRules`, `PackageJson:AdditionalRequiredFields` and `PackageJson:TreatWarningsAsErrors` tune the check. The same validation is available without the pipeline as `purview-build package-validate`. See [package.json Validation](Package-Json-Validation.md).
+Validates the repository root `package.json` against the rules for the repository's profile (`.NET` with or without NuGet packages, published npm package, or web application), logs every rule's outcome in ID order, and fails the run when any finding is an error. Findings on a private file warn by default (`PackageJson:PrivateSeverity`) and findings on a public file error by default (`PackageJson:PublicSeverity`); `PackageJson:Profile` overrides the derived profile; `PackageJson:DisabledRules`, `PackageJson:AdditionalRequiredFields` and `PackageJson:TreatWarningsAsErrors` tune the check. The same validation is available without the pipeline as `purview-build package-validate`. See [package.json Validation](Package-Json-Validation.md).
 
 ## RestoreModule
 

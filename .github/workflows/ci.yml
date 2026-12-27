@@ -68,6 +68,17 @@ jobs:
       - name: Dogfood — the project builds itself
         run: "$RUNNER_TEMP/purview-build/purview-build"
 
+      # ModularPipelines V4 writes the run report on CI, and the GitHub integration appends the
+      # dependency graph and run summary to the job step summary. Upload the report even when the
+      # pipeline failed so the JSON is available alongside the log.
+      - name: Upload run report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: purview-build-run-report
+          path: artifacts/run-report.json
+          if-no-files-found: ignore
+
       - name: Remove temporary NuGet sources
         if: always()
         uses: ./actions/nuget-sources

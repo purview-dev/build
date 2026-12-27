@@ -1,3 +1,5 @@
+using Purview.Build.Skills;
+
 namespace Purview.Build.Helpers;
 
 /// <summary>
@@ -19,6 +21,156 @@ enum ToolCommand
 
 	/// <summary>Validate the root package.json and exit, without running any module.</summary>
 	PackageValidate,
+
+	/// <summary>Manage Agent Skills from the purview.dev catalogue and exit.</summary>
+	Skills,
+}
+
+/// <summary>The <c>skills</c> subcommands.</summary>
+enum SkillsVerb
+{
+	List,
+	Install,
+	Uninstall,
+	Update,
+	Check,
+}
+
+/// <summary>Options of the <c>skills</c> command.</summary>
+sealed record SkillsCommandLine(
+	SkillsVerb Verb,
+	IReadOnlyList<string> Projects,
+	string CatalogueSource,
+	string? SkillsCommand,
+	string? Runner,
+	bool DryRun,
+	bool All,
+	bool Verbose
+)
+{
+	public static SkillsCommandLine Parse(IReadOnlyList<string> args)
+	{
+		ArgumentNullException.ThrowIfNull(args);
+
+		var verb = SkillsVerb.List;
+		var verbSeen = false;
+		var catalogueSource = SkillCatalogueLoader.DefaultSource;
+		string? skillsCommand = null;
+		string? runner = null;
+		var dryRun = false;
+		var all = false;
+		var verbose = false;
+		List<string> projects = [];
+
+		for (var index = 0; index < args.Count; index++)
+		{
+			var arg = args[index];
+
+			if (TryReadValue(args, ref index, ["--catalogue", "--catalog"], out var catalogue))
+			{
+				catalogueSource = catalogue!;
+				continue;
+			}
+
+			if (TryReadValue(args, ref index, ["--skills-command"], out var command))
+			{
+				skillsCommand = command;
+				continue;
+			}
+
+			if (TryReadValue(args, ref index, ["--runner", "--skills-runner"], out var runnerValue))
+			{
+				runner = runnerValue;
+				continue;
+			}
+
+			if (string.Equals(arg, "--dry-run", StringComparison.OrdinalIgnoreCase))
+			{
+				dryRun = true;
+				continue;
+			}
+
+			if (string.Equals(arg, "--all", StringComparison.OrdinalIgnoreCase))
+			{
+				all = true;
+				continue;
+			}
+
+			if (string.Equals(arg, "--verbose", StringComparison.OrdinalIgnoreCase))
+			{
+				verbose = true;
+				continue;
+			}
+
+			if (arg.StartsWith('-'))
+				throw new InvalidOperationException($"Unknown option '{arg}' for 'skills'.");
+
+			if (!verbSeen)
+			{
+				verb = ParseVerb(arg);
+				verbSeen = true;
+				continue;
+			}
+
+			projects.Add(arg);
+		}
+
+		if (dryRun && verb is not (SkillsVerb.Update or SkillsVerb.Check))
+			throw new InvalidOperationException("'--dry-run' applies only to 'skills update' or 'skills check'.");
+
+		if (all && verb is not (SkillsVerb.Install or SkillsVerb.Uninstall))
+			throw new InvalidOperationException("'--all' applies only to 'skills install' or 'skills uninstall'.");
+
+		return new(verb, projects, catalogueSource, skillsCommand, runner, dryRun, all, verbose);
+	}
+
+	static SkillsVerb ParseVerb(string value) =>
+		value.ToUpperInvariant() switch
+		{
+			"LIST" or "LS" => SkillsVerb.List,
+			"INSTALL" or "ADD" => SkillsVerb.Install,
+			"UNINSTALL" or "REMOVE" or "RM" => SkillsVerb.Uninstall,
+			"UPDATE" or "UPGRADE" or "SYNC" => SkillsVerb.Update,
+			"CHECK" or "STATUS" => SkillsVerb.Check,
+			_ => throw new InvalidOperationException(
+				$"Unknown skills command '{value}'. Expected list, install, uninstall, update, or check."
+			),
+		};
+
+	internal static bool TryReadValue(
+		IReadOnlyList<string> args,
+		ref int index,
+		IReadOnlyList<string> flags,
+		out string? value
+	)
+	{
+		var arg = args[index];
+		value = null;
+
+		foreach (var flag in flags)
+		{
+			if (string.Equals(arg, flag, StringComparison.OrdinalIgnoreCase))
+			{
+				if (index + 1 >= args.Count)
+					throw new InvalidOperationException($"'{flag}' requires a value.");
+
+				value = args[++index];
+				return true;
+			}
+
+			var inline = flag + "=";
+			if (arg.StartsWith(inline, StringComparison.OrdinalIgnoreCase))
+			{
+				value = arg[inline.Length..];
+
+				return string.IsNullOrWhiteSpace(value)
+					? throw new InvalidOperationException($"'{flag}' requires a value.")
+					: true;
+			}
+		}
+
+		return false;
+	}
 }
 
 /// <summary>
@@ -47,12 +199,15 @@ sealed record ToolCommandLine(
 	string? ConfigPath,
 	bool UserConfig,
 	OutputFormat Format,
-	string[] PipelineArguments
+	string[] PipelineArguments,
+	SkillsCommandLine? Skills = null
 )
 {
 	const string ReleaseExplainVerb = "release-explain";
 
 	const string PackageValidateVerb = "package-validate";
+
+	const string SkillsVerbName = "skills";
 
 	static readonly string[] ConfigFlags = ["--config", "-c"];
 
@@ -68,6 +223,12 @@ sealed record ToolCommandLine(
 			InformationalFlag.Help => ToolCommand.Help,
 			InformationalFlag.None or _ => ToolCommand.RunPipeline,
 		};
+
+		if (
+			command == ToolCommand.RunPipeline
+			&& args.Any(arg => string.Equals(arg, SkillsVerbName, StringComparison.OrdinalIgnoreCase))
+		)
+			return ParseSkills(args);
 
 		string? configPath = null;
 		var userConfig = false;
@@ -106,9 +267,7 @@ sealed record ToolCommandLine(
 
 			if (TryReadValue(args, ref index, ["--format"], out var formatValue))
 			{
-				format = string.Equals(formatValue, "json", StringComparison.OrdinalIgnoreCase)
-					? OutputFormat.Json
-					: OutputFormat.Text;
+				format = ParseFormat(formatValue!);
 				continue;
 			}
 
@@ -123,6 +282,69 @@ sealed record ToolCommandLine(
 
 		return new(command, configPath, userConfig, format, [.. remaining]);
 	}
+
+	static ToolCommandLine ParseSkills(string[] args)
+	{
+		string? configPath = null;
+		var userConfig = false;
+		var format = OutputFormat.Text;
+		List<string> skillsArgs = [];
+		var removedVerb = false;
+
+		for (var index = 0; index < args.Length; index++)
+		{
+			var arg = args[index];
+
+			if (
+				!removedVerb
+				&& string.Equals(arg, SkillsVerbName, StringComparison.OrdinalIgnoreCase)
+			)
+			{
+				removedVerb = true;
+				continue;
+			}
+
+			if (TryReadValue(args, ref index, ConfigFlags, out var config))
+			{
+				configPath = config;
+				continue;
+			}
+
+			if (TryReadValue(args, ref index, ["--format"], out var formatValue))
+			{
+				format = ParseFormat(formatValue!);
+				continue;
+			}
+
+			if (string.Equals(arg, "--json", StringComparison.OrdinalIgnoreCase))
+			{
+				format = OutputFormat.Json;
+				continue;
+			}
+
+			if (string.Equals(arg, "--user-config", StringComparison.OrdinalIgnoreCase))
+			{
+				userConfig = true;
+				continue;
+			}
+
+			skillsArgs.Add(arg);
+		}
+
+		return new(
+			ToolCommand.Skills,
+			configPath,
+			userConfig,
+			format,
+			[],
+			SkillsCommandLine.Parse(skillsArgs)
+		);
+	}
+
+	static OutputFormat ParseFormat(string value) =>
+		string.Equals(value, "json", StringComparison.OrdinalIgnoreCase)
+			? OutputFormat.Json
+			: OutputFormat.Text;
 
 	/// <summary>
 	/// Consumes one of the tool's own verbs, which is never a configuration override: recognising it

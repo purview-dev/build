@@ -1,6 +1,6 @@
 {
   "sdk": {
-    "version": "11.0.100"
+    "version": "11.0.101"
   },
   "msbuild-sdks": {
     "Purview.BuildSdk": "2.4.0"

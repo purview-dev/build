@@ -1,8 +1,3 @@
-using ModularPipelines.Attributes;
-using ModularPipelines.Configuration;
-using ModularPipelines.Context;
-using ModularPipelines.Models;
-using ModularPipelines.Modules;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Purview.Build.Modules;
@@ -18,19 +13,19 @@ namespace Purview.Build.Modules;
 /// packing is disabled, so a run that only inspects existing artifacts keeps them.
 /// </remarks>
 [ModuleCategory("Build")]
-public sealed class CleanArtifactsModule(IOptions<BuildSettings> settings) : Module<CommandResult>
+public sealed class CleanArtifactsModule(IOptions<BuildSettings> settings) : Module<CommandResult?>
 {
-	protected override ModuleConfiguration Configure() =>
-		ModuleConfiguration
-			.Create()
-			.WithSkipWhen(_ =>
-				!settings.Value.CleanArtifacts || !settings.Value.RunPack
-					? SkipDecision.Skip(
-						"Clearing the artifacts folder is disabled. Set Build__CleanArtifacts=true and Build__RunPack=true to enable it."
-					)
-					: SkipDecision.DoNotSkip
-			)
-			.Build();
+	protected override void Configure([NotNull] ModuleConfigurationBuilder module)
+	{
+		var skipDecision =
+			!settings.Value.CleanArtifacts || !settings.Value.RunPack
+				? SkipDecision.Skip(
+					"Clearing the artifacts folder is disabled. Set Build__CleanArtifacts=true and Build__RunPack=true to enable it."
+				)
+				: SkipDecision.DoNotSkip;
+
+		module.WithSkipWhen(_ => skipDecision);
+	}
 
 	protected override Task<CommandResult?> ExecuteAsync(
 		[NotNull] IModuleContext context,

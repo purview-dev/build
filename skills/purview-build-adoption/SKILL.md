@@ -223,6 +223,11 @@ dotnet tool install Purview.Build
 dotnet purview-build
 ```
 
+`Purview.Build` is the NuGet package ID. It becomes the `purview.build` key in
+`.config/dotnet-tools.json`, but the command it installs is **`purview-build`** (hyphenated).
+Always run `dotnet purview-build` or `dotnet tool run purview-build`; `dotnet purview.build` is not a
+tool command and fails with "command or file was not found".
+
 It is an ordinary .NET local tool: the manifest pins the version, and `dotnet tool restore` installs
 it. Most repositories wrap it in `just` recipes:
 

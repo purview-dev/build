@@ -86,6 +86,21 @@ public class SelfHostingTests
 	}
 
 	[Test]
+	public async Task BuildProject_InstallsTheHyphenatedPurviewBuildCommand()
+	{
+		var content = ReadRepositoryFile("src/src/Build/Build.csproj");
+
+		await Assert
+			.That(content)
+			.Contains("<ToolCommandName>purview-build</ToolCommandName>")
+			.Because(
+				"the NuGet package ID is Purview.Build (the purview.build manifest key), but the installed "
+					+ "command must be purview-build so `dotnet purview-build` works and `dotnet purview.build` "
+					+ "is never advertised as the command."
+			);
+	}
+
+	[Test]
 	public async Task ToolManifest_DoesNotPinThisRepositorysOwnTool()
 	{
 		// Arrange

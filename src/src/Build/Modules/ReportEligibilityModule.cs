@@ -1,6 +1,3 @@
-using ModularPipelines.Attributes;
-using ModularPipelines.Context;
-using ModularPipelines.Modules;
 using Purview.Build.Release;
 using System.Diagnostics.CodeAnalysis;
 
@@ -24,7 +21,7 @@ namespace Purview.Build.Modules;
 public sealed class ReportEligibilityModule(
 	IOptions<ReleaseSettings> releaseSettings,
 	IOptions<VersionSettings> versionSettings
-) : Module<EligibilityDecision>
+) : Module<EligibilityDecision?>
 {
 	protected override async Task<EligibilityDecision?> ExecuteAsync(
 		[NotNull] IModuleContext context,

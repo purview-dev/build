@@ -187,6 +187,10 @@ public sealed record PackageJsonScenario
 
 	public bool TreatWarningsAsErrors { get; init; }
 
+	public string? PrivateSeverity { get; init; }
+
+	public string? PublicSeverity { get; init; }
+
 	/// <summary>The file's contents, used verbatim (an array is deliberately unreadable).</summary>
 	public JsonElement PackageJson { get; init; }
 

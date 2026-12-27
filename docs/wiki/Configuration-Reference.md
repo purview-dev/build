@@ -125,6 +125,26 @@ command line
 | `-h`, `--help`, `-?` | Print usage, options, the probe order, and the resolved configuration path (or "none found"), then exit. |
 | `release-explain` | Print the release decision and exit without running any module. `--format=json` emits the stable contract the release action consumes. See [Local Development](Local-Development.md). |
 | `package-validate` | Validate the root `package.json` against the rules for the repository's kind and exit without running any module: `0` when it passes, `1` when it does not. `--format=json` emits the report. See [package.json Validation](Package-Json-Validation.md). |
+| `skills [list\|install\|uninstall\|update\|check]` | Manage Agent Skills from the purview.dev catalogue. `list` shows every skill project and local state; `install`/`uninstall` select projects to add or remove; `update` updates every installed skill from every source and discovers new/missing skills; `check` reports missing skills and available updates without mutating. `--format=json` emits the report. See [Agent Skills](Skills.md). |
+
+### Pipeline planning and selection options
+
+The pipeline run accepts the Modular Pipelines v4 built-in switches in addition to configuration overrides:
+
+| Option | Behaviour |
+| --- | --- |
+| `--list-modules` | List registered modules, categories, and direct dependencies without executing any module. |
+| `--validate` | Validate pipeline configuration without executing any module. |
+| `--dry-run` | Print the dependency-ordered execution plan, skip reasons, and duration estimates without executing any module. |
+| `--module <name>` / `--skip-module <name>` | Include a module and its transitive dependencies, or exclude a module. Repeatable and accepts comma-separated names. |
+| `--categories <name>` / `--ignore-categories <name>` | Run only matching categories or exclude them (`Build`, `Release`). |
+| `--tags <name>` / `--ignore-tags <name>` | Run only modules matching a tag or exclude them. No Purview.Build module currently declares a tag. |
+| `--graph <mermaid\|dot\|json> [path]` / `--graph-path <path>` | Export the dependency graph without executing modules. |
+| `--no-cache` | Disable module cache reads and writes for this run. |
+| `--rerun-failed` | Rerun failed modules and their transitive dependents. |
+| `--` | Forward the remaining arguments to host configuration unchanged, for a configuration-shaped token that resembles a pipeline option. |
+
+These options are resolved before settings binding, so configuration overrides such as `--Build:RunPack=false` still work alongside them (for example `purview-build --dry-run --Build:RunPack=false`). The tool's own `--help` and `--version` remain its informational options; `--help` documents the pipeline switches as well.
 
 Failures are reported the way a CLI build tool reports them: the tool prints the failing module and that module's
 output, then exits with code 1. Set `PURVIEW_BUILD_STACKTRACE=1` to add stack traces when diagnosing the tool itself.
@@ -183,15 +203,17 @@ Content entry paths and package-id keys are matched as globs (case-insensitive),
 
 ## `PackageJson`
 
-Opt-in validation of the repository root `package.json`. See
+Validation of the repository root `package.json`. See
 [package.json Validation](Package-Json-Validation.md) for the rules and the profiles.
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `Enabled` | `false` | Adds `ValidatePackageJsonModule` to the pipeline. The standalone `package-validate` command always works, whether or not this is set |
+| `Enabled` | `true` | Runs `ValidatePackageJsonModule` when a root `package.json` exists; set `false` to opt out. The standalone `package-validate` command always works, whether or not this is set |
 | `Profile` | `Auto` | Derives the profile from `Build:ProjectType`, `Build:RunPack` and the file's own `private` flag. `DotNetNuGet`, `DotNetSolution`, `WebPackage` and `WebApp` declare it instead, which is the only way to catch a `private` flag that contradicts the repository |
 | `DisabledRules` | `[]` | `PKG0nn` rule IDs to skip, e.g. `["PKG008"]`. Unknown IDs are ignored |
 | `AdditionalRequiredFields` | `[]` | Extra top-level fields the repository requires, e.g. `["funding"]`; a missing or empty field fails `PKG014` |
+| `PrivateSeverity` | `Warning` | Severity for findings when the file declares `"private": true` |
+| `PublicSeverity` | `Error` | Severity for findings when the file is public (`"private"` absent or `false`) |
 | `TreatWarningsAsErrors` | `false` | Makes a warning-level finding fail the run, once the file is clean |
 
 ## `NuGet`

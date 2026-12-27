@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Purview.Build.PackageJson;
+using Purview.Build.Skills;
 
 namespace Purview.Build.Release;
 
@@ -15,5 +16,7 @@ namespace Purview.Build.Release;
 /// </remarks>
 [JsonSerializable(typeof(ReleaseExplanation))]
 [JsonSerializable(typeof(PackageJsonValidationReport))]
+[JsonSerializable(typeof(SkillsCommandReport))]
+[JsonSerializable(typeof(SkillCatalogueReport))]
 [JsonSerializable(typeof(string[]))]
 partial class BuildJsonContext : JsonSerializerContext;

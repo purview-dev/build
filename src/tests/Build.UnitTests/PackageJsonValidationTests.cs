@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Purview.Build.Modules;
 using Purview.Build.PackageJson;
 using Purview.Build.Settings;
 
@@ -26,6 +28,181 @@ public class PackageJsonValidationTests
 			"private": true
 		}
 		""";
+
+	[Test]
+	public async Task RepositoryPackageJson_ValidatesWithShippedDefaults()
+	{
+		var root = FindRepositoryRoot();
+		ConfigurationBuilder configurationBuilder = new();
+		configurationBuilder.AddJsonFile(Path.Combine(root, "src", "src", "Build", "appsettings.json"));
+		configurationBuilder.AddJsonFile(Path.Combine(root, ".config", "purview-build.json"), optional: true);
+		var configuration = configurationBuilder.Build();
+
+		var settings = configuration
+			.GetSection(PackageJsonValidationSettings.SectionName)
+			.Get<PackageJsonValidationSettings>()
+			?? new();
+		var build = configuration.GetSection(BuildSettings.SectionName).Get<BuildSettings>() ?? new();
+		var version = configuration.GetSection(VersionSettings.SectionName).Get<VersionSettings>() ?? new();
+
+		var report = PackageJsonValidationRunner.Run(settings, build, version, root);
+
+		await Assert.That(settings.Enabled).IsTrue();
+		await Assert.That(report.Succeeded).IsTrue().Because(PackageJsonValidationReportText.Render(report));
+		await Assert.That(report.ErrorCount).IsEqualTo(0);
+		await Assert.That(report.WarningCount).IsEqualTo(0);
+	}
+
+	[Test]
+	public async Task Settings_DefaultToEnabledWithPrivateWarningsAndPublicErrors()
+	{
+		PackageJsonValidationSettings settings = new();
+
+		await Assert.That(settings.Enabled).IsTrue();
+		await Assert.That(settings.PrivateSeverity).IsEqualTo(PackageJsonSeverity.Warning);
+		await Assert.That(settings.PublicSeverity).IsEqualTo(PackageJsonSeverity.Error);
+	}
+
+	[Test]
+	public async Task Validate_GivenPrivateDocumentWithMissingDescription_WarnsInsteadOfFailing()
+	{
+		var report = Validate(
+			CompleteDotNetDocument.Replace(
+				"\"description\": \"Widget primitives for Contoso applications.\",",
+				string.Empty,
+				StringComparison.Ordinal
+			),
+			PackageJsonProfile.DotNetNuGet
+		);
+
+		await Assert.That(report.Succeeded).IsTrue().Because(PackageJsonValidationReportText.Render(report));
+		await Assert.That(report.ExitCode).IsEqualTo(0);
+		await Assert.That(report.ErrorCount).IsEqualTo(0);
+		await Assert.That(report.Results.Single(result => result.RuleId == "PKG003").Outcome).IsEqualTo("warning");
+	}
+
+	[Test]
+	public async Task Validate_GivenPublicDocumentWithMissingPrivateFlag_ErrorsByDefault()
+	{
+		var report = Validate(
+			CompleteDotNetDocument.Replace("\"private\": true", "\"private\": false", StringComparison.Ordinal),
+			PackageJsonProfile.DotNetNuGet
+		);
+
+		await Assert.That(report.Succeeded).IsFalse();
+		await Assert.That(report.ExitCode).IsEqualTo(1);
+		await Assert.That(report.Results.Single(result => result.RuleId == "PKG009").Outcome).IsEqualTo("fail");
+	}
+
+	[Test]
+	public async Task Validate_GivenPrivateSeverityError_FailsOnPrivateFindings()
+	{
+		var report = Validate(
+			CompleteDotNetDocument.Replace(
+				"\"description\": \"Widget primitives for Contoso applications.\",",
+				string.Empty,
+				StringComparison.Ordinal
+			),
+			PackageJsonProfile.DotNetNuGet,
+			privateSeverity: PackageJsonSeverity.Error
+		);
+
+		await Assert.That(report.Succeeded).IsFalse();
+		await Assert.That(report.ExitCode).IsEqualTo(1);
+		await Assert.That(report.Results.Single(result => result.RuleId == "PKG003").Outcome).IsEqualTo("fail");
+	}
+
+	[Test]
+	public async Task Validate_GivenPublicSeverityWarning_WarnsOnPublicFindings()
+	{
+		var report = Validate(
+			CompleteDotNetDocument.Replace("\"private\": true", "\"private\": false", StringComparison.Ordinal),
+			PackageJsonProfile.DotNetNuGet,
+			publicSeverity: PackageJsonSeverity.Warning
+		);
+
+		await Assert.That(report.Succeeded).IsTrue().Because(PackageJsonValidationReportText.Render(report));
+		await Assert.That(report.ExitCode).IsEqualTo(0);
+		await Assert.That(report.Results.Single(result => result.RuleId == "PKG009").Outcome).IsEqualTo("warning");
+	}
+
+	[Test]
+	public async Task Validate_GivenPrivateWarningAndTreatWarningsAsErrors_Fails()
+	{
+		var report = Validate(
+			CompleteDotNetDocument.Replace(
+				"\"description\": \"Widget primitives for Contoso applications.\",",
+				string.Empty,
+				StringComparison.Ordinal
+			),
+			PackageJsonProfile.DotNetNuGet,
+			treatWarningsAsErrors: true
+		);
+
+		await Assert.That(report.Succeeded).IsFalse();
+		await Assert.That(report.ExitCode).IsEqualTo(1);
+		await Assert.That(report.Results.Single(result => result.RuleId == "PKG003").Outcome).IsEqualTo("warning");
+	}
+
+	[Test]
+	public async Task ModuleSkipDecision_GivenExistingFileAndDefaults_Runs()
+	{
+		var directory = NewTemporaryDirectory();
+
+		try
+		{
+			await File.WriteAllTextAsync(Path.Combine(directory, "package.json"), "{}");
+
+			var decision = ValidatePackageJsonModule.GetSkipDecision(new PackageJsonValidationSettings(), directory);
+
+			await Assert.That(decision.ShouldSkip).IsFalse();
+		}
+		finally
+		{
+			Directory.Delete(directory, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task ModuleSkipDecision_GivenMissingFile_Skips()
+	{
+		var directory = NewTemporaryDirectory();
+
+		try
+		{
+			var decision = ValidatePackageJsonModule.GetSkipDecision(new PackageJsonValidationSettings(), directory);
+
+			await Assert.That(decision.ShouldSkip).IsTrue();
+			await Assert.That(decision.Reason).Contains("No package.json");
+		}
+		finally
+		{
+			Directory.Delete(directory, recursive: true);
+		}
+	}
+
+	[Test]
+	public async Task ModuleSkipDecision_GivenDisabledConfiguration_SkipsEvenWhenFileExists()
+	{
+		var directory = NewTemporaryDirectory();
+
+		try
+		{
+			await File.WriteAllTextAsync(Path.Combine(directory, "package.json"), "{}");
+
+			var decision = ValidatePackageJsonModule.GetSkipDecision(
+				new PackageJsonValidationSettings { Enabled = false },
+				directory
+			);
+
+			await Assert.That(decision.ShouldSkip).IsTrue();
+			await Assert.That(decision.Reason).Contains("disabled");
+		}
+		finally
+		{
+			Directory.Delete(directory, recursive: true);
+		}
+	}
 
 	[Test]
 	public async Task Validate_GivenACompleteDocument_PassesEveryRule()
@@ -245,7 +422,9 @@ public class PackageJsonValidationTests
 		PackageJsonProfile profile,
 		ProjectType projectType = ProjectType.DotNet,
 		IReadOnlyList<string>? disabledRules = null,
-		bool treatWarningsAsErrors = false
+		bool treatWarningsAsErrors = false,
+		PackageJsonSeverity? privateSeverity = null,
+		PackageJsonSeverity? publicSeverity = null
 	)
 	{
 		var directory = NewTemporaryDirectory();
@@ -260,6 +439,8 @@ public class PackageJsonValidationTests
 				Profile = profile,
 				DisabledRules = disabledRules is null ? [] : [.. disabledRules],
 				TreatWarningsAsErrors = treatWarningsAsErrors,
+				PrivateSeverity = privateSeverity ?? PackageJsonSeverity.Warning,
+				PublicSeverity = publicSeverity ?? PackageJsonSeverity.Error,
 			};
 
 			BuildSettings build = new() { ProjectType = projectType, RunPack = true };
@@ -278,5 +459,23 @@ public class PackageJsonValidationTests
 		Directory.CreateDirectory(directory);
 
 		return directory;
+	}
+
+	static string FindRepositoryRoot()
+	{
+		for (
+			var directory = new DirectoryInfo(AppContext.BaseDirectory);
+			directory is not null;
+			directory = directory.Parent
+		)
+		{
+			if (
+				File.Exists(Path.Combine(directory.FullName, "package.json"))
+				&& File.Exists(Path.Combine(directory.FullName, "AGENTS.md"))
+			)
+				return directory.FullName;
+		}
+
+		throw new InvalidOperationException($"Could not locate the repository root from '{AppContext.BaseDirectory}'.");
 	}
 }

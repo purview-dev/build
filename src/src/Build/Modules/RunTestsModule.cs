@@ -1,10 +1,5 @@
-using ModularPipelines.Attributes;
-using ModularPipelines.Configuration;
 using ModularPipelines.Context;
-using ModularPipelines.DotNet.Extensions;
 using ModularPipelines.DotNet.Options;
-using ModularPipelines.Models;
-using ModularPipelines.Modules;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -16,17 +11,16 @@ namespace Purview.Build.Modules;
 [DependsOn<BuildModule>]
 public sealed class RunTestsModule(IOptions<BuildSettings> settings) : Module<CommandResult[]>
 {
-	protected override ModuleConfiguration Configure() =>
-		ModuleConfiguration
-			.Create()
-			.WithSkipWhen(_ =>
-				settings.Value.RunTests
-					? SkipDecision.DoNotSkip
-					: SkipDecision.Skip("Tests are disabled. Set Build__RunTests=true to run them.")
-			)
-			.Build();
+	protected override void Configure([NotNull] ModuleConfigurationBuilder module)
+	{
+		var skipDecision = settings.Value.RunTests
+			? SkipDecision.DoNotSkip
+			: SkipDecision.Skip("Tests are disabled. Set Build__RunTests=true to run them.");
 
-	protected override async Task<CommandResult[]?> ExecuteAsync(
+		module.WithSkipWhen(_ => skipDecision);
+	}
+
+	protected override async Task<CommandResult[]> ExecuteAsync(
 		[NotNull] IModuleContext context,
 		CancellationToken cancellationToken
 	)
@@ -36,7 +30,7 @@ public sealed class RunTestsModule(IOptions<BuildSettings> settings) : Module<Co
 		if (settings.Value.ProjectType == ProjectType.Web)
 		{
 			var repositoryRoot = PathHelpers.FindRepositoryRoot();
-			var result = await context.Shell.Command.ExecuteCommandLineTool(
+			var result = await context.Shell.RunAsync(
 				BunCLIOptions.FromCommand(settings.Value.WebTestCommand),
 				new() { WorkingDirectory = repositoryRoot },
 				cancellationToken: cancellationToken
@@ -94,19 +88,7 @@ public sealed class RunTestsModule(IOptions<BuildSettings> settings) : Module<Co
 			{
 				var project = testProjects[index];
 				var stopwatch = Stopwatch.StartNew();
-				var result = await context
-					.DotNet()
-					.Test(
-						new DotNetTestOptions
-						{
-							Project = project,
-							Configuration = settings.Value.Configuration,
-							NoBuild = true,
-							NoRestore = true,
-							Arguments = BuildTestArguments(settings.Value),
-						},
-						cancellationToken: token
-					);
+				var result = await RunTestProjectAsync(context, project, settings.Value, token);
 				stopwatch.Stop();
 
 				results[index] = result;
@@ -160,33 +142,57 @@ public sealed class RunTestsModule(IOptions<BuildSettings> settings) : Module<Co
 		return Math.Max(1, Environment.ProcessorCount * 3 / 4);
 	}
 
-	static List<string> BuildTestArguments(BuildSettings buildSettings)
+	static Task<CommandResult> RunTestProjectAsync(
+		IModuleContext context,
+		string project,
+		BuildSettings buildSettings,
+		CancellationToken cancellationToken
+	) =>
+		buildSettings.TestFramework == TestFramework.TUnit
+			? context.Tools.DotNet.TestAsync(
+				new DotNetTestOptions
+				{
+					Project = project,
+					Configuration = buildSettings.Configuration,
+					NoBuild = true,
+					NoRestore = true,
+					ExtensionOptions = BuildTUnitTestArguments(buildSettings),
+				},
+				cancellationToken: cancellationToken
+			)
+			: context.Tools.DotNet.TestVstestAsync(
+				new DotNetTestVstestOptions
+				{
+					ProjectSolution = project,
+					Configuration = buildSettings.Configuration,
+					NoBuild = true,
+					NoRestore = true,
+					Filter = string.IsNullOrWhiteSpace(buildSettings.TestFilter)
+						? null
+						: buildSettings.TestFilter,
+				},
+				cancellationToken: cancellationToken
+			);
+
+	static List<string> BuildTUnitTestArguments(BuildSettings buildSettings)
 	{
 		List<string> arguments = [];
 
-		if (buildSettings.TestFramework == TestFramework.TUnit)
-		{
-			// Microsoft.Testing.Platform exits with code 8 when no tests are selected; treat it as success.
-			arguments.Add("--ignore-exit-code");
-			arguments.Add("8");
+		// Microsoft.Testing.Platform exits with code 8 when no tests are selected; treat it as success.
+		arguments.Add("--ignore-exit-code");
+		arguments.Add("8");
 
-			if (!string.IsNullOrWhiteSpace(buildSettings.TestFilter))
-			{
-				arguments.Add("--treenode-filter");
-				arguments.Add(buildSettings.TestFilter);
-			}
-
-			var parallelTests = ResolveMaxParallelTestsPerProject(buildSettings);
-			if (parallelTests > 0)
-			{
-				arguments.Add("--maximum-parallel-tests");
-				arguments.Add(parallelTests.ToString(CultureInfo.InvariantCulture));
-			}
-		}
-		else if (!string.IsNullOrWhiteSpace(buildSettings.TestFilter))
+		if (!string.IsNullOrWhiteSpace(buildSettings.TestFilter))
 		{
-			arguments.Add("--filter");
+			arguments.Add("--treenode-filter");
 			arguments.Add(buildSettings.TestFilter);
+		}
+
+		var parallelTests = ResolveMaxParallelTestsPerProject(buildSettings);
+		if (parallelTests > 0)
+		{
+			arguments.Add("--maximum-parallel-tests");
+			arguments.Add(parallelTests.ToString(CultureInfo.InvariantCulture));
 		}
 
 		return arguments;

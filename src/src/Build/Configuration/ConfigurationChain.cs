@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Configuration.Json;
+using Microsoft.Extensions.FileProviders;
+
 namespace Purview.Build.Configuration;
 
 /// <summary>
@@ -54,18 +57,66 @@ static class ConfigurationChain
 		ArgumentNullException.ThrowIfNull(configuration);
 		ArgumentNullException.ThrowIfNull(startup);
 
-		configuration.AddJsonFile(
+		AddJsonFiles(configuration, startup);
+
+		configuration.AddEnvironmentVariables().AddCommandLine(args);
+	}
+
+	/// <summary>
+	/// Applies the file layer below the environment and host arguments a v4 pipeline builder already
+	/// captured. The builder has parsed its own planning and selection switches out of the arguments,
+	/// so re-adding the raw command line here would feed those switches to the configuration binder
+	/// and let the JSON files outrank env vars and overrides.
+	/// </summary>
+	public static void ApplyToPipeline(PipelineBuilder builder, PipelineStartup startup)
+	{
+		ArgumentNullException.ThrowIfNull(builder);
+		ArgumentNullException.ThrowIfNull(startup);
+
+		AddJsonFiles(builder.Configuration, startup);
+	}
+
+	static void AddJsonFiles(IConfigurationBuilder configuration, PipelineStartup startup)
+	{
+		var sources = configuration.Sources;
+		var index = 0;
+
+		InsertJsonFile(
+			sources,
+			index++,
 			Path.Combine(startup.PipelineDirectory, "appsettings.json"),
 			optional: false
 		);
 
 		if (startup.Resolution.UserConfigActive && startup.Resolution.UserConfigPath is not null)
-			configuration.AddJsonFile(startup.Resolution.UserConfigPath, optional: true);
+			InsertJsonFile(sources, index++, startup.Resolution.UserConfigPath, optional: true);
 
 		if (startup.Resolution.Path is not null)
-			configuration.AddJsonFile(startup.Resolution.Path, optional: true);
+			InsertJsonFile(sources, index++, startup.Resolution.Path, optional: true);
+	}
 
-		configuration.AddEnvironmentVariables().AddCommandLine(args);
+	/// <summary>
+	/// Inserts a JSON file at the front of the source list on a live pipeline configuration, keeping
+	/// later environment and command-line providers at higher precedence.
+	/// </summary>
+	static void InsertJsonFile(
+		IList<IConfigurationSource> sources,
+		int index,
+		string path,
+		bool optional
+	)
+	{
+		var fullPath = Path.GetFullPath(path);
+
+		sources.Insert(
+			index,
+			new JsonConfigurationSource
+			{
+				FileProvider = new PhysicalFileProvider(Path.GetDirectoryName(fullPath)!),
+				Path = Path.GetFileName(fullPath),
+				Optional = optional,
+			}
+		);
 	}
 
 	/// <summary>
