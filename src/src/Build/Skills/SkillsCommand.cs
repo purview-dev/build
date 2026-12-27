@@ -584,7 +584,9 @@ static class SkillsCommand
 			var stateText = state is null
 				? "0/0 installed"
 				: $"{state.InstalledSkills}/{state.TotalSkills} installed";
-			labels[project.Id] = $"{project.Id} - {project.Name} ({project.Repository}) [{stateText}]";
+			labels[project.Id] = Markup.Escape(
+				$"{project.Id} - {project.Name} ({project.Repository}) [{stateText}]"
+			);
 		}
 
 		var prompt = new MultiSelectionPrompt<string>()

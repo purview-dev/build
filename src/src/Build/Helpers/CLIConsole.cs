@@ -18,16 +18,16 @@ namespace Purview.Build.Helpers;
 /// </remarks>
 static class CLIConsole
 {
-	public static void WriteLine(string text) => WriteUnwrapped(text);
+	public static void WriteLine(string text) => WriteUnwrapped(text, newline: true);
 
 	public static void WriteLine() => AnsiConsole.WriteLine();
 
 	/// <summary>
 	/// Writes machine-readable output verbatim.
 	/// </summary>
-	public static void WriteRaw(string text) => WriteUnwrapped(text);
+	public static void WriteRaw(string text) => WriteUnwrapped(text, newline: true);
 
-	static void WriteUnwrapped(string text)
+	static void WriteUnwrapped(string text, bool newline)
 	{
 		var profile = AnsiConsole.Console.Profile;
 		var previousWidth = profile.Width;
@@ -35,7 +35,13 @@ static class CLIConsole
 		try
 		{
 			profile.Width = int.MaxValue;
-			AnsiConsole.WriteLine(text);
+			// Text, not WriteLine(string): Spectre's string overload parses markup, so tool output
+			// containing brackets (status markers, failure text, JSON) would be read as tags and
+			// rejected as malformed markup. CLI output is literal.
+			AnsiConsole.Write(new Text(text, Style.Plain));
+
+			if (newline)
+				AnsiConsole.WriteLine();
 		}
 		finally
 		{
